@@ -21,44 +21,6 @@ import { API_BASE_URL } from '@/lib/axios'
 import { resolveAdmissionBrochureUrl, openExternalPdf } from '@/lib/utils'
 import type { TopBarData, TopBarPhone } from '@/types/home.types'
 
-const FALLBACK_TOP_BAR: TopBarData = {
-  phone: {
-    label: '+91 92814 09672',
-    href: 'tel:+919281409672',
-    highlight_color: '#e31e24',
-  },
-  phone_2: {
-    label: '+91 92814 09675',
-    href: 'tel:+919281409675',
-    highlight_color: '#e31e24',
-  },
-  phones: [
-    {
-      label: '+91 92814 09672',
-      href: 'tel:+919281409672',
-      highlight_color: '#e31e24',
-    },
-    {
-      label: '+91 92814 09675',
-      href: 'tel:+919281409675',
-      highlight_color: '#e31e24',
-    },
-  ],
-  email: {
-    label: 'Jrsinternationalschool6@gmail.com',
-    href: 'mailto:jrsinternationalschool6@gmail.com',
-  },
-  affiliation: {
-    label: 'CBSE Affiliated School',
-  },
-  school_prospectus: {
-    label: 'School Prospectus',
-    url: '/documents/jrs-school-brochure.pdf',
-    is_file: false,
-  },
-  is_active: true,
-}
-
 interface DropdownSubItem {
   name: string
   href: string
@@ -116,7 +78,8 @@ export default function Navbar({ activePage = 'home' }: NavbarProps) {
   } | null>(null)
   const feedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  const [topBarData, setTopBarData] = useState<TopBarData>(FALLBACK_TOP_BAR)
+  const [topBarData, setTopBarData] = useState<TopBarData | null>(null)
+  const [isTopBarLoading, setIsTopBarLoading] = useState(true)
 
   useEffect(() => {
     return () => {
@@ -189,6 +152,10 @@ export default function Navbar({ activePage = 'home' }: NavbarProps) {
         }
       } catch (error) {
         console.error('Failed to load top bar data:', error)
+      } finally {
+        if (isMounted) {
+          setIsTopBarLoading(false)
+        }
       }
     }
 
@@ -283,8 +250,8 @@ export default function Navbar({ activePage = 'home' }: NavbarProps) {
   return (
     <>
       <header className="fixed top-0 left-0 right-0 w-full z-50 bg-white border-b border-slate-100 shadow-sm transition-all duration-300 font-['Inter',sans-serif]">
-        {/* Top Bar: Above Header Navigation (hidden on mobile devices, conditionally rendered when is_active is true) */}
-        {topBarData.is_active && (
+        {/* Top Bar: Above Header Navigation (hidden on mobile devices, conditionally rendered when loading or is_active is true) */}
+        {(isTopBarLoading || topBarData?.is_active) && (
           <div
             style={{ backgroundColor: 'rgb(240, 244, 250)', fontFamily: "'Inter', sans-serif" }}
             className="hidden md:block text-[#111] border-b border-slate-200/80 relative z-20 font-['Inter',sans-serif] font-medium"
@@ -292,68 +259,78 @@ export default function Navbar({ activePage = 'home' }: NavbarProps) {
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full flex items-center justify-between min-h-[34px] sm:min-h-[38px] py-1 gap-2 font-['Inter',sans-serif] font-medium">
               {/* Left Contact & Affiliation Info */}
               <div className="flex items-center gap-2 sm:gap-3 xl:gap-4 text-xs sm:text-[12px] xl:text-[13px] text-[#111] font-medium font-['Inter',sans-serif] min-w-0 shrink">
-                {validPhones.length > 0 && (
-                  <div className="inline-flex items-center gap-1.5 text-[#111] font-medium shrink-0 font-['Inter',sans-serif]">
-                    <span className="w-5 h-5 rounded-full bg-[#013aa3] text-white flex items-center justify-center shrink-0 shadow-xs mr-0.5">
-                      <Phone className="w-2.5 h-2.5 text-white stroke-[2.5]" />
-                    </span>
-                    {validPhones.map((phone, idx) => (
-                      <React.Fragment key={`${phone.href}-${idx}`}>
-                        {idx > 0 && <span className="text-slate-400">,</span>}
-                        <a
-                          href={phone.href}
-                          style={{
-                            transition: 'color 150ms ease-in-out',
-                          }}
-                          onMouseEnter={(e) => {
-                            if (phone.highlight_color) {
-                              e.currentTarget.style.color = phone.highlight_color
-                            }
-                          }}
-                          onMouseLeave={(e) => {
-                            e.currentTarget.style.color = ''
-                          }}
-                          className="hover:text-[#e31e24] transition-colors whitespace-nowrap"
-                        >
-                          {phone.label}
-                        </a>
-                      </React.Fragment>
-                    ))}
+                {isTopBarLoading ? (
+                  <div className="flex items-center gap-3 animate-pulse">
+                    <div className="h-3.5 w-32 bg-slate-300/70 rounded" />
+                    <div className="h-3.5 w-44 bg-slate-300/70 rounded" />
+                    <div className="hidden xl:block h-3.5 w-32 bg-slate-300/70 rounded" />
                   </div>
-                )}
-
-                {topBarData.email?.label && topBarData.email?.href && (
+                ) : (
                   <>
                     {validPhones.length > 0 && (
-                      <span className="text-slate-400 hidden md:inline shrink-0">•</span>
+                      <div className="inline-flex items-center gap-1.5 text-[#111] font-medium shrink-0 font-['Inter',sans-serif]">
+                        <span className="w-5 h-5 rounded-full bg-[#013aa3] text-white flex items-center justify-center shrink-0 shadow-xs mr-0.5">
+                          <Phone className="w-2.5 h-2.5 text-white stroke-[2.5]" />
+                        </span>
+                        {validPhones.map((phone, idx) => (
+                          <React.Fragment key={`${phone.href}-${idx}`}>
+                            {idx > 0 && <span className="text-slate-400">,</span>}
+                            <a
+                              href={phone.href}
+                              style={{
+                                transition: 'color 150ms ease-in-out',
+                              }}
+                              onMouseEnter={(e) => {
+                                if (phone.highlight_color) {
+                                  e.currentTarget.style.color = phone.highlight_color
+                                }
+                              }}
+                              onMouseLeave={(e) => {
+                                e.currentTarget.style.color = ''
+                              }}
+                              className="hover:text-[#e31e24] transition-colors whitespace-nowrap"
+                            >
+                              {phone.label}
+                            </a>
+                          </React.Fragment>
+                        ))}
+                      </div>
                     )}
-                    <a
-                      href={topBarData.email.href}
-                      className="hidden md:inline-flex items-center gap-2 text-[#111] hover:text-[#e31e24] transition-colors font-medium shrink truncate max-w-[200px] lg:max-w-none font-['Inter',sans-serif] group"
-                    >
-                      <span className="w-5 h-5 rounded-full bg-[#013aa3] text-white flex items-center justify-center shrink-0 shadow-xs group-hover:bg-[#012f86] transition-colors">
-                        <Mail className="w-2.5 h-2.5 text-white stroke-[2.5]" />
-                      </span>
-                      <span className="text-[#111] font-['Inter',sans-serif] font-medium truncate group-hover:text-[#e31e24] transition-colors">
-                        {topBarData.email.label}
-                      </span>
-                    </a>
-                  </>
-                )}
 
-                {topBarData.affiliation?.label && (
-                  <>
-                    {(validPhones.length > 0 || (topBarData.email?.label && topBarData.email?.href)) && (
-                      <span className="text-slate-400 hidden xl:inline shrink-0">•</span>
+                    {topBarData?.email?.label && topBarData?.email?.href && (
+                      <>
+                        {validPhones.length > 0 && (
+                          <span className="text-slate-400 hidden md:inline shrink-0">•</span>
+                        )}
+                        <a
+                          href={topBarData.email.href}
+                          className="hidden md:inline-flex items-center gap-2 text-[#111] hover:text-[#e31e24] transition-colors font-medium shrink truncate max-w-[200px] lg:max-w-none font-['Inter',sans-serif] group"
+                        >
+                          <span className="w-5 h-5 rounded-full bg-[#013aa3] text-white flex items-center justify-center shrink-0 shadow-xs group-hover:bg-[#012f86] transition-colors">
+                            <Mail className="w-2.5 h-2.5 text-white stroke-[2.5]" />
+                          </span>
+                          <span className="text-[#111] font-['Inter',sans-serif] font-medium truncate group-hover:text-[#e31e24] transition-colors">
+                            {topBarData.email.label}
+                          </span>
+                        </a>
+                      </>
                     )}
-                    <span className="hidden xl:inline-flex items-center gap-2 text-[#111] font-medium shrink-0 font-['Inter',sans-serif] whitespace-nowrap">
-                      <span className="w-5 h-5 rounded-full bg-[#013aa3] text-white flex items-center justify-center shrink-0 shadow-xs">
-                        <Award className="w-2.5 h-2.5 text-white stroke-[2.5]" />
-                      </span>
-                      <span className="text-[#111] font-['Inter',sans-serif] font-medium">
-                        {topBarData.affiliation.label}
-                      </span>
-                    </span>
+
+                    {topBarData?.affiliation?.label && (
+                      <>
+                        {(validPhones.length > 0 || (topBarData?.email?.label && topBarData?.email?.href)) && (
+                          <span className="text-slate-400 hidden xl:inline shrink-0">•</span>
+                        )}
+                        <span className="hidden xl:inline-flex items-center gap-2 text-[#111] font-medium shrink-0 font-['Inter',sans-serif] whitespace-nowrap">
+                          <span className="w-5 h-5 rounded-full bg-[#013aa3] text-white flex items-center justify-center shrink-0 shadow-xs">
+                            <Award className="w-2.5 h-2.5 text-white stroke-[2.5]" />
+                          </span>
+                          <span className="text-[#111] font-['Inter',sans-serif] font-medium">
+                            {topBarData.affiliation.label}
+                          </span>
+                        </span>
+                      </>
+                    )}
                   </>
                 )}
               </div>
@@ -370,7 +347,9 @@ export default function Navbar({ activePage = 'home' }: NavbarProps) {
                   <span className="text-[#111] font-['Inter',sans-serif] font-medium group-hover:text-[#e31e24] transition-colors">Mandatory Disclosure</span>
                 </Link>
 
-                {topBarData.school_prospectus?.url && (
+                {isTopBarLoading ? (
+                  <div className="hidden sm:block h-3.5 w-28 bg-slate-300/70 rounded animate-pulse" />
+                ) : topBarData?.school_prospectus?.url ? (
                   <>
                     <span className="text-slate-400 hidden sm:inline shrink-0">•</span>
                     <a
@@ -387,7 +366,7 @@ export default function Navbar({ activePage = 'home' }: NavbarProps) {
                       </span>
                     </a>
                   </>
-                )}
+                ) : null}
               </div>
             </div>
           </div>
@@ -741,7 +720,7 @@ export default function Navbar({ activePage = 'home' }: NavbarProps) {
       {/* Spacer to preserve document flow underneath the fixed header */}
       <div
         className={`w-full shrink-0 pointer-events-none transition-all duration-200 ${
-          topBarData.is_active ? 'h-16 sm:h-20 md:h-[122px]' : 'h-16 sm:h-20'
+          isTopBarLoading || topBarData?.is_active ? 'h-16 sm:h-20 md:h-[122px]' : 'h-16 sm:h-20'
         }`}
         aria-hidden="true"
       />
