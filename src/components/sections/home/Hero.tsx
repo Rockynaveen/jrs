@@ -2,10 +2,11 @@
 
 import React, { useState, useEffect, useMemo } from 'react'
 import Link from 'next/link'
-import { ArrowRight, Play, X, Megaphone } from 'lucide-react'
+import { ArrowRight, Play, X, Megaphone, FileText } from 'lucide-react'
 import SchoolImage from '@/components/common/SchoolImage'
 import { getNewsTicker, getHeroSlider } from '@/services/home.service'
-import { API_BASE_URL } from '@/services/api'
+import { API_BASE_URL } from '@/lib/axios'
+import { resolveBackendImageUrl } from '@/lib/utils'
 import type { NewsTickerItem, HeroSlideItem, HeroGlobalData } from '@/types/home.types'
 
 export default function Hero() {
@@ -94,6 +95,18 @@ export default function Hero() {
       isMounted = false
     }
   }, [])
+
+  // Active news ticker items sorted by sort_order ascending
+  const activeNewsItems = useMemo(() => {
+    return [...newsItems]
+      .filter(
+        (item) =>
+          item.is_active === undefined ||
+          item.is_active === true ||
+          (item.is_active as unknown) === 1
+      )
+      .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
+  }, [newsItems])
 
   // Sort slides by sort_order ascending
   const sortedSlides = useMemo(() => {
@@ -229,7 +242,7 @@ export default function Hero() {
             <div className="w-full text-xs sm:text-[13.5px] font-normal text-white/70 italic font-['Inter',sans-serif]">
               Loading announcements...
             </div>
-          ) : newsItems.length > 0 ? (
+          ) : activeNewsItems.length > 0 ? (
             <marquee
               behavior="scroll"
               direction="left"
@@ -239,53 +252,66 @@ export default function Hero() {
               onMouseEnter={(e: any) => e.currentTarget.stop()}
               onMouseLeave={(e: any) => e.currentTarget.start()}
             >
-              <span className="inline-flex items-center gap-5 sm:gap-8 pr-5 sm:pr-8">
-                {newsItems.map((item, idx) => (
-                  <React.Fragment key={item.id}>
-                    {idx > 0 && <span className="text-white/30">•</span>}
-                    {item.pdf_url ? (
-                      <a
-                        href={item.pdf_url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-2 underline underline-offset-2 hover:text-[#f59e0b] transition-colors"
-                      >
-                        <span className="text-[#f59e0b] font-bold">★</span>
-                        <span>{item.title}</span>
-                      </a>
-                    ) : (
-                      <span className="inline-flex items-center gap-2">
-                        <span className="text-[#f59e0b] font-bold">★</span>
-                        <span>{item.title}</span>
-                      </span>
-                    )}
-                  </React.Fragment>
-                ))}
-              </span>
-              <span className="text-white/40">•</span>
-              <span className="inline-flex items-center gap-5 sm:gap-8 pl-5 sm:pl-8">
-                {newsItems.map((item, idx) => (
-                  <React.Fragment key={`loop-${item.id}`}>
-                    {idx > 0 && <span className="text-white/30">•</span>}
-                    {item.pdf_url ? (
-                      <a
-                        href={item.pdf_url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-2 underline underline-offset-2 hover:text-[#f59e0b] transition-colors"
-                      >
-                        <span className="text-[#f59e0b] font-bold">★</span>
-                        <span>{item.title}</span>
-                      </a>
-                    ) : (
-                      <span className="inline-flex items-center gap-2">
-                        <span className="text-[#f59e0b] font-bold">★</span>
-                        <span>{item.title}</span>
-                      </span>
-                    )}
-                  </React.Fragment>
-                ))}
-              </span>
+              {(['main', 'loop'] as const).map((pass, passIdx) => (
+                <React.Fragment key={pass}>
+                  {passIdx > 0 && <span className="text-white/40">•</span>}
+                  <span
+                    className={`inline-flex items-center gap-5 sm:gap-8 ${
+                      passIdx === 0 ? 'pr-5 sm:pr-8' : 'pl-5 sm:pl-8'
+                    }`}
+                  >
+                    {activeNewsItems.map((item, idx) => {
+                      const rawPdf = item.pdf_url?.trim() || item.pdf_path?.trim() || ''
+                      const resolvedPdfUrl = rawPdf
+                        ? resolveBackendImageUrl(rawPdf, API_BASE_URL, '')
+                        : ''
+                      const targetUrl = resolvedPdfUrl || item.link_url?.trim() || ''
+                      const cleanTitle = item.title.replace(/^\s*★\s*/, '')
+                      const badgeText = item.badge_text?.trim()
+                      const showBadge =
+                        Boolean(badgeText) && badgeText!.toUpperCase() !== 'NEWS'
+
+                      return (
+                        <React.Fragment key={`${pass}-${item.id}`}>
+                          {idx > 0 && <span className="text-white/30">•</span>}
+                          {targetUrl ? (
+                            <a
+                              href={targetUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-2 underline underline-offset-2 hover:text-[#f59e0b] transition-colors"
+                            >
+                              <span className="text-[#f59e0b] font-bold">★</span>
+                              {showBadge && (
+                                <span className="px-1.5 py-0.5 rounded bg-[#f59e0b]/20 border border-[#f59e0b]/40 text-[#fbbf24] text-[10px] font-bold uppercase tracking-wider no-underline">
+                                  {badgeText}
+                                </span>
+                              )}
+                              <span>{cleanTitle}</span>
+                              {resolvedPdfUrl && (
+                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-white/15 text-[10px] font-semibold uppercase tracking-wide no-underline">
+                                  <FileText className="w-2.5 h-2.5" />
+                                  <span>PDF</span>
+                                </span>
+                              )}
+                            </a>
+                          ) : (
+                            <span className="inline-flex items-center gap-2">
+                              <span className="text-[#f59e0b] font-bold">★</span>
+                              {showBadge && (
+                                <span className="px-1.5 py-0.5 rounded bg-[#f59e0b]/20 border border-[#f59e0b]/40 text-[#fbbf24] text-[10px] font-bold uppercase tracking-wider">
+                                  {badgeText}
+                                </span>
+                              )}
+                              <span>{cleanTitle}</span>
+                            </span>
+                          )}
+                        </React.Fragment>
+                      )
+                    })}
+                  </span>
+                </React.Fragment>
+              ))}
             </marquee>
           ) : (
             <div className="w-full text-xs sm:text-[13.5px] font-normal text-white/70 italic font-['Inter',sans-serif]">

@@ -33,6 +33,8 @@ import {
   HeartPulse,
   AlertCircle,
   ArrowLeft,
+  ZoomIn,
+  Images,
 } from 'lucide-react'
 import Navbar from '@/components/layout/Navbar'
 import Footer from '@/components/layout/Footer'
@@ -374,7 +376,7 @@ export default function FacilityDetailPage({
                 </div>
               ))}
             </div>
-            <div className="aspect-[16/9] max-w-4xl mx-auto rounded-2xl bg-slate-200" />
+            <div className="aspect-[21/9] max-w-3xl mx-auto rounded-2xl bg-slate-200" />
           </div>
         )}
 
@@ -485,68 +487,88 @@ export default function FacilityDetailPage({
               )}
             </div>
 
-            {/* Main Facility Image */}
-            {mainImageUrl && (
-              <div className={galleryImages.length > 0 ? 'mb-8 sm:mb-10' : ''}>
-                <div
-                  onClick={() => openLightboxByUrl(mainImageUrl)}
-                  className="group relative max-w-4xl mx-auto overflow-hidden cursor-pointer bg-slate-100 rounded-2xl border border-slate-200/90 shadow-xs hover:shadow-xl transition-all duration-300 aspect-[16/9]"
-                >
-                  <SchoolImage
-                    src={mainImageUrl}
-                    alt={facility.title}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 block"
-                    fallbackText={facility.title}
-                    fallbackBg="from-slate-100 via-blue-50 to-slate-200"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-end p-5">
-                    <span className="text-white text-sm sm:text-[15px] font-semibold tracking-wide drop-shadow-sm">
-                      {facility.title}
-                    </span>
+            {/* Facility Photo Showcase (Compact Featured View + Thumbnail Grid) */}
+            {(mainImageUrl || galleryImages.length > 0) && (
+              <section aria-label="Facility photo gallery" className="pt-4 border-t border-slate-100">
+                <div className="flex flex-col items-center text-center mb-6 sm:mb-8">
+                  <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-[#031c3f] text-[11px] font-bold uppercase tracking-wider mb-2">
+                    <Images className="w-3.5 h-3.5 text-[#e31e24]" />
+                    <span>Facility Showcase</span>
                   </div>
+                  <h2 className="text-lg sm:text-xl font-bold text-[#031c3f] tracking-tight">
+                    Inside {facility.title}
+                  </h2>
                 </div>
-              </div>
-            )}
 
-            {/* Masonry Gallery Section (when gallery_images has items) */}
-            {galleryImages.length > 0 && (
-              <div className="columns-1 sm:columns-2 lg:columns-3 gap-5 sm:gap-6 [column-fill:_balance]">
-                {galleryImages.map((photo, idx) => {
-                  const aspectRatios = [
-                    'aspect-[4/5]',
-                    'aspect-[1/1]',
-                    'aspect-[4/5]',
-                    'aspect-[1/1]',
-                    'aspect-[4/5]',
-                    'aspect-[4/3]',
-                    'aspect-[1/1]',
-                    'aspect-[4/5]',
-                    'aspect-[4/3]',
-                  ]
-                  const aspectClass = aspectRatios[idx % aspectRatios.length]
-
-                  return (
+                {/* Compact Featured Panoramic Image */}
+                {mainImageUrl && (
+                  <div className={galleryImages.length > 0 ? 'mb-5 sm:mb-7' : ''}>
                     <div
-                      key={`${photo.url}-${idx}`}
-                      onClick={() => openLightboxByUrl(photo.url)}
-                      className={`break-inside-avoid mb-5 sm:mb-6 group relative overflow-hidden cursor-pointer bg-slate-100 rounded-2xl border border-slate-200/90 shadow-xs hover:shadow-xl transition-all duration-300 block w-full ${aspectClass}`}
+                      onClick={() => openLightboxByUrl(mainImageUrl)}
+                      className="group relative max-w-3xl mx-auto overflow-hidden cursor-pointer bg-white rounded-2xl border border-slate-200/90 shadow-sm hover:shadow-xl transition-all duration-300"
                     >
-                      <SchoolImage
-                        src={photo.url}
-                        alt={photo.title}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 block"
-                        fallbackText={photo.title}
-                        fallbackBg="from-slate-100 to-slate-200"
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-end p-5">
-                        <span className="text-white text-sm sm:text-[15px] font-semibold tracking-wide drop-shadow-sm">
-                          {photo.title}
+                      <div className="relative aspect-[21/9] overflow-hidden bg-slate-100">
+                        <SchoolImage
+                          src={mainImageUrl}
+                          alt={facility.title}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 block"
+                          fallbackText={facility.title}
+                          fallbackBg="from-slate-100 via-blue-50 to-slate-200"
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-transparent to-transparent opacity-80 group-hover:opacity-95 transition-opacity duration-300" />
+                        <span className="absolute top-3 left-3 inline-flex items-center px-2.5 py-1 rounded-full bg-[#031c3f]/85 backdrop-blur-xs text-white text-[10px] font-bold uppercase tracking-wider">
+                          Featured View
                         </span>
+                        <span className="absolute top-3 right-3 w-8 h-8 rounded-full bg-white/90 text-[#031c3f] group-hover:bg-[#e31e24] group-hover:text-white flex items-center justify-center shadow-sm transition-colors duration-200">
+                          <ZoomIn className="w-4 h-4" />
+                        </span>
+                        <div className="absolute inset-x-0 bottom-0 p-3.5 sm:p-4 flex items-center justify-between gap-2">
+                          <span className="text-white text-xs sm:text-sm font-semibold tracking-wide drop-shadow-sm truncate">
+                            {facility.title}
+                          </span>
+                          <span className="text-[11px] font-medium text-white/80 shrink-0">
+                            Click to view
+                          </span>
+                        </div>
                       </div>
                     </div>
-                  )
-                })}
-              </div>
+                  </div>
+                )}
+
+                {/* Compact Panoramic Gallery Strips */}
+                {galleryImages.length > 0 && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 max-w-6xl mx-auto">
+                    {galleryImages.map((photo, idx) => (
+                      <button
+                        key={`${photo.url}-${idx}`}
+                        type="button"
+                        onClick={() => openLightboxByUrl(photo.url)}
+                        className="group text-left bg-white rounded-xl border border-slate-200/90 shadow-xs hover:shadow-lg hover:-translate-y-1 transition-all duration-300 overflow-hidden cursor-pointer flex flex-col"
+                      >
+                        <div className="relative aspect-[16/7] w-full overflow-hidden bg-slate-100">
+                          <SchoolImage
+                            src={photo.url}
+                            alt={photo.title}
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 block"
+                            fallbackText={photo.title}
+                            fallbackBg="from-slate-100 to-slate-200"
+                          />
+                          <div className="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex items-center justify-center">
+                            <span className="w-8 h-8 rounded-full bg-white/90 text-[#031c3f] flex items-center justify-center shadow-md">
+                              <ZoomIn className="w-4 h-4" />
+                            </span>
+                          </div>
+                        </div>
+                        <div className="px-3.5 py-2 border-t border-slate-100 bg-white w-full">
+                          <p className="text-xs font-semibold text-[#031c3f] truncate group-hover:text-[#e31e24] transition-colors">
+                            {photo.title}
+                          </p>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </section>
             )}
           </>
         )}

@@ -1,8 +1,11 @@
-import apiClient from "@/services/api";
+import apiClient, { API_BASE_URL } from "@/services/api";
 import { apiConfig } from "@/config/api.config";
+import { resolveBackendImageUrl } from "@/lib/utils";
 
 import type {
   TopBarApiResponse,
+  TopBarData,
+  TopBarPhone,
   NewsTickerApiResponse,
   HomeBannerApiResponse,
   FeaturesApiResponse,
@@ -45,10 +48,126 @@ import type {
   ContactInquiryResponse,
 } from "@/types/home.types";
 
+function normalizeTopBarPhone(
+  value: unknown,
+  highlightColor?: string
+): TopBarPhone | undefined {
+  if (!value) return undefined
+  if (typeof value === 'object' && value !== null) {
+    const obj = value as Partial<TopBarPhone>
+    if (typeof obj.label === 'string' && obj.label.trim()) {
+      const digits = obj.label.replace(/[^\d+]/g, '')
+      const fallbackHref = digits
+        ? `tel:${digits.startsWith('+') ? digits : `+${digits}`}`
+        : ''
+      return {
+        label: obj.label.trim(),
+        href: typeof obj.href === 'string' && obj.href.trim() ? obj.href.trim() : fallbackHref,
+        highlight_color: obj.highlight_color || highlightColor,
+      }
+    }
+    return undefined
+  }
+  if (typeof value === 'string' && value.trim()) {
+    const label = value.trim()
+    const digits = label.replace(/[^\d+]/g, '')
+    if (!digits) return undefined
+    const href = `tel:${digits.startsWith('+') ? digits : `+${digits}`}`
+    return {
+      label,
+      href,
+      highlight_color: highlightColor,
+    }
+  }
+  return undefined
+}
+
+function normalizeTopBarData(raw: any): TopBarData {
+  if (!raw || typeof raw !== 'object') {
+    return { is_active: false }
+  }
+
+  const phone = normalizeTopBarPhone(raw.phone, '#e31e24')
+  const phone2 = normalizeTopBarPhone(raw.phone_2, '#e31e24')
+  const phones =
+    Array.isArray(raw.phones) && raw.phones.length > 0
+      ? raw.phones
+          .map((item: unknown) => normalizeTopBarPhone(item, '#e31e24'))
+          .filter((item: TopBarPhone | undefined): item is TopBarPhone => Boolean(item))
+      : [phone, phone2].filter((item: TopBarPhone | undefined): item is TopBarPhone => Boolean(item))
+
+  let email: TopBarData['email']
+  if (raw.email && typeof raw.email === 'object' && typeof raw.email.label === 'string') {
+    const label = raw.email.label.trim()
+    if (label) {
+      email = {
+        label,
+        href: typeof raw.email.href === 'string' && raw.email.href.trim()
+          ? raw.email.href.trim()
+          : `mailto:${label}`,
+      }
+    }
+  } else if (typeof raw.email === 'string' && raw.email.trim()) {
+    const trimmedEmail = raw.email.trim()
+    email = { label: trimmedEmail, href: `mailto:${trimmedEmail}` }
+  }
+
+  let affiliation: TopBarData['affiliation']
+  if (raw.affiliation && typeof raw.affiliation === 'object' && typeof raw.affiliation.label === 'string') {
+    const label = raw.affiliation.label.trim()
+    if (label) affiliation = { label }
+  } else if (typeof raw.cbse_affiliation_text === 'string' && raw.cbse_affiliation_text.trim()) {
+    affiliation = { label: raw.cbse_affiliation_text.trim() }
+  }
+
+  let schoolProspectus: TopBarData['school_prospectus']
+  if (raw.school_prospectus && typeof raw.school_prospectus === 'object') {
+    const rawUrl = typeof raw.school_prospectus.url === 'string' ? raw.school_prospectus.url.trim() : ''
+    const resolvedUrl = resolveBackendImageUrl(rawUrl, API_BASE_URL, '')
+    if (resolvedUrl) {
+      schoolProspectus = {
+        label: raw.school_prospectus.label?.trim() || 'School Prospectus',
+        url: resolvedUrl,
+        is_file: Boolean(raw.school_prospectus.is_file),
+      }
+    }
+  } else {
+    const rawUrl =
+      (typeof raw.prospectus_url === 'string' && raw.prospectus_url.trim()) ||
+      (typeof raw.prospectus_file === 'string' && raw.prospectus_file.trim()) ||
+      ''
+    const resolvedUrl = resolveBackendImageUrl(rawUrl, API_BASE_URL, '')
+    if (resolvedUrl) {
+      schoolProspectus = {
+        label:
+          typeof raw.prospectus_title === 'string' && raw.prospectus_title.trim()
+            ? raw.prospectus_title.trim()
+            : 'School Prospectus',
+        url: resolvedUrl,
+        is_file: Boolean(raw.prospectus_file && !raw.prospectus_url),
+      }
+    }
+  }
+
+  return {
+    phone,
+    phone_2: phone2,
+    phones,
+    email,
+    affiliation,
+    school_prospectus: schoolProspectus,
+    is_active: raw.is_active === true || raw.is_active === 1,
+  }
+}
+
 // Get Top Bar
 export const getTopBar = async (): Promise<TopBarApiResponse> => {
   const response = await apiClient.get(apiConfig.home.topBar);
-  return response.data;
+  const payload = response.data;
+  return {
+    ...payload,
+    data: normalizeTopBarData(payload?.data),
+  };
 };
 
 // Get News Ticker

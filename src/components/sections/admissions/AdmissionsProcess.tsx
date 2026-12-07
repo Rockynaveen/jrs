@@ -19,7 +19,8 @@ import {
   Mail,
 } from 'lucide-react'
 import { getAdmissionProcess } from '@/services/home.service'
-import { API_BASE_URL } from '@/services/api'
+import { API_BASE_URL } from '@/lib/axios'
+import { resolveBackendImageUrl } from '@/lib/utils'
 import type { AdmissionProcessStepItem } from '@/types/home.types'
 
 const LUCIDE_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
@@ -54,16 +55,6 @@ const LUCIDE_ICONS: Record<string, React.ComponentType<{ className?: string }>> 
   sparkles: Sparkles,
 }
 
-function resolveImageUrl(imagePath: string): string {
-  const trimmed = imagePath.trim()
-  if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
-    return trimmed
-  }
-  const base = (process.env.NEXT_PUBLIC_API_BASE_URL || API_BASE_URL).replace(/\/+$/, '')
-  const clean = trimmed.startsWith('/') ? trimmed : `/${trimmed}`
-  return `${base}${clean}`
-}
-
 function isImagePath(value: string): boolean {
   const trimmed = value.trim().toLowerCase()
   return (
@@ -73,6 +64,37 @@ function isImagePath(value: string): boolean {
     trimmed.startsWith('uploads/') ||
     /\.(png|jpe?g|webp|svg|gif)$/i.test(trimmed)
   )
+}
+
+function StepVisual({
+  item,
+  isEven,
+}: {
+  item: AdmissionProcessStepItem
+  isEven: boolean
+}) {
+  const [imgFailed, setImgFailed] = useState(false)
+  const resolvedStepImage = resolveBackendImageUrl(
+    item.image_url || item.image_path,
+    API_BASE_URL,
+    ''
+  )
+
+  if (resolvedStepImage && !imgFailed) {
+    return (
+      <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl overflow-hidden shadow-xs border border-slate-200/80 bg-slate-50 flex items-center justify-center">
+        <img
+          src={resolvedStepImage}
+          alt={item.title}
+          onError={() => setImgFailed(true)}
+          className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-300 pointer-events-none"
+          loading="lazy"
+        />
+      </div>
+    )
+  }
+
+  return <DynamicProcessIcon icon={item.icon} isEven={isEven} />
 }
 
 function DynamicProcessIcon({ icon, isEven }: { icon?: string | null; isEven: boolean }) {
@@ -92,16 +114,19 @@ function DynamicProcessIcon({ icon, isEven }: { icon?: string | null; isEven: bo
 
   // 1. Direct Image URL or upload path
   if (isImagePath(trimmed)) {
-    return (
-      <img
-        src={resolveImageUrl(trimmed)}
-        alt=""
-        aria-hidden="true"
-        className="w-14 h-14 sm:w-16 sm:h-16 max-w-[64px] max-h-[64px] object-contain drop-shadow-[0_4px_12px_rgba(0,0,0,0.08)] group-hover:scale-110 transition-transform duration-300 pointer-events-none"
-        style={{ width: '64px', height: '64px', maxWidth: '64px', maxHeight: '64px', objectFit: 'contain' }}
-        loading="lazy"
-      />
-    )
+    const iconUrl = resolveBackendImageUrl(trimmed, API_BASE_URL, '')
+    if (iconUrl) {
+      return (
+        <img
+          src={iconUrl}
+          alt=""
+          aria-hidden="true"
+          className="w-14 h-14 sm:w-16 sm:h-16 max-w-[64px] max-h-[64px] object-contain drop-shadow-[0_4px_12px_rgba(0,0,0,0.08)] group-hover:scale-110 transition-transform duration-300 pointer-events-none"
+          style={{ width: '64px', height: '64px', maxWidth: '64px', maxHeight: '64px', objectFit: 'contain' }}
+          loading="lazy"
+        />
+      )
+    }
   }
 
   // 2. Icon class names (Bootstrap Icons, FontAwesome, RemixIcon)
@@ -304,9 +329,9 @@ export default function AdmissionsProcess() {
                     {stepNum}
                   </div>
 
-                  {/* Step Icon */}
+                  {/* Step Image / Icon */}
                   <div className="mb-4 flex items-center justify-center h-16 sm:h-20 w-full">
-                    <DynamicProcessIcon icon={item.icon} isEven={isEven} />
+                    <StepVisual item={item} isEven={isEven} />
                   </div>
 
                   {/* Title */}

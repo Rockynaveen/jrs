@@ -102,3 +102,40 @@ export function openExternalPdf(url: string): void {
     document.body.removeChild(link)
   }
 }
+
+export interface VideoSourceFields {
+  video_url?: string | null
+  video_full_url?: string | null
+  is_external_video?: boolean
+  youtube_embed_url?: string | null
+}
+
+export function resolveVideoPlaybackSource(
+  item?: VideoSourceFields | null,
+  baseUrl: string = DEFAULT_BACKEND_URL
+): { isEmbed: boolean; src: string } | null {
+  if (!item) return null
+
+  const explicitEmbed = item.youtube_embed_url?.trim()
+  if (explicitEmbed) {
+    const separator = explicitEmbed.includes('?') ? '&' : '?'
+    return { isEmbed: true, src: `${explicitEmbed}${separator}autoplay=1` }
+  }
+
+  const raw = item.video_full_url?.trim() || item.video_url?.trim() || ''
+  if (!raw) return null
+
+  const ytMatch = raw.match(
+    /(?:youtube\.com\/(?:embed\/|watch\?v=|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/
+  )
+  if (ytMatch?.[1]) {
+    return {
+      isEmbed: true,
+      src: `https://www.youtube.com/embed/${ytMatch[1]}?autoplay=1&rel=0`,
+    }
+  }
+
+  const resolved = resolveBackendImageUrl(raw, baseUrl, '')
+  if (!resolved) return null
+  return { isEmbed: Boolean(item.is_external_video), src: resolved }
+}

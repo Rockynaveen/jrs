@@ -10,7 +10,6 @@ import {
   Heart,
   ArrowRight,
 } from 'lucide-react'
-import { FaWhatsapp } from 'react-icons/fa'
 import { getContactDetails, getAdmissionBrochure } from '@/services/home.service'
 import { API_BASE_URL } from '@/lib/axios'
 import { resolveAdmissionBrochureUrl, openExternalPdf } from '@/lib/utils'
@@ -379,7 +378,7 @@ export default function Footer() {
                 )}
               </div>
 
-              {/* Phone & WhatsApp */}
+              {/* Phone */}
               <div className="flex items-center gap-2.5">
                 <div className="w-7 h-7 rounded-lg bg-white/10 border border-white/15 text-white flex items-center justify-center flex-shrink-0">
                   <Phone className="w-3.5 h-3.5" />
@@ -390,17 +389,6 @@ export default function Footer() {
                     className="hover:text-white transition-colors"
                   >
                     {contact?.phone || '+91 92814 09672'}
-                  </a>
-                  {/* WhatsApp Integration for Primary Number */}
-                  <a
-                    href={`https://wa.me/${(contact?.phone || '919281409672').replace(/\D/g, '')}?text=${encodeURIComponent('Hello JRS International School, I would like to enquire about admissions.')}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label="Chat on WhatsApp"
-                    className="inline-flex items-center gap-1 text-[#25D366] hover:text-[#20ba5a] transition-colors text-xs font-semibold px-2 py-0.5 rounded-full bg-[#25D366]/10"
-                  >
-                    <FaWhatsapp className="w-3.5 h-3.5" />
-                    <span>WhatsApp</span>
                   </a>
                   {contact?.phone_2 && (
                     <>

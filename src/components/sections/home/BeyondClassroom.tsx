@@ -14,10 +14,13 @@ import {
   Bike,
   Heart,
   Compass,
+  Play,
+  X,
 } from 'lucide-react'
 import SchoolImage from '@/components/common/SchoolImage'
 import { getBeyondClassrooms } from '@/services/home.service'
-import { API_BASE_URL } from '@/services/api'
+import { API_BASE_URL } from '@/lib/axios'
+import { resolveBackendImageUrl, resolveVideoPlaybackSource } from '@/lib/utils'
 import type { BeyondClassroomActivity } from '@/types/home.types'
 
 const LUCIDE_ICONS: Record<string, React.ComponentType<{ className?: string; strokeWidth?: number }>> = {
@@ -125,22 +128,28 @@ function DynamicActivityIcon({ icon }: { icon?: string | null }) {
   return <i className={`bi bi-${trimmed} text-[18px] text-white leading-none`} />
 }
 
-// Helper to resolve absolute or relative image URLs from backend
-function resolveImageUrl(imagePath?: string | null): string {
-  if (!imagePath || typeof imagePath !== 'string') return ''
-  const trimmed = imagePath.trim()
-  if (!trimmed) return ''
-  if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
-    return trimmed
-  }
-  const base = (process.env.NEXT_PUBLIC_API_BASE_URL || API_BASE_URL).replace(/\/+$/, '')
-  const clean = trimmed.startsWith('/') ? trimmed : `/${trimmed}`
-  return `${base}${clean}`
-}
-
 export default function BeyondClassroom() {
   const [activities, setActivities] = useState<BeyondClassroomActivity[]>([])
   const [isLoading, setIsLoading] = useState(true)
+  const [activeVideoItem, setActiveVideoItem] = useState<BeyondClassroomActivity | null>(null)
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setActiveVideoItem(null)
+      }
+    }
+    if (activeVideoItem) {
+      document.body.style.overflow = 'hidden'
+      window.addEventListener('keydown', handleKeyDown)
+    } else {
+      document.body.style.overflow = ''
+    }
+    return () => {
+      document.body.style.overflow = ''
+      window.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [activeVideoItem])
 
   // Fetch activities from API
   useEffect(() => {
@@ -208,14 +217,36 @@ export default function BeyondClassroom() {
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 sm:gap-5 lg:gap-5 xl:gap-6 items-stretch w-full">
           {activeActivities.slice(0, 5).map((item, index) => {
             const palette = COLOR_PALETTES[index % COLOR_PALETTES.length]
-            const imgUrl = resolveImageUrl(item.image_path)
+            const imgUrl = resolveBackendImageUrl(
+              item.image_url || item.image_path,
+              API_BASE_URL,
+              ''
+            )
+            const videoSource = resolveVideoPlaybackSource(item, API_BASE_URL)
+            const hasVideo = Boolean(videoSource?.src)
 
             return (
               <div
                 key={item.id}
                 data-aos="fade-up"
                 data-aos-delay={index * 70}
-                className="group relative rounded-[22px] sm:rounded-[24px] overflow-hidden bg-slate-900 h-[290px] sm:h-[310px] lg:h-[330px] xl:h-[345px] flex flex-col justify-end transition-all duration-300 hover:-translate-y-1.5 hover:shadow-[0_20px_40px_rgba(0,0,0,0.22)] shadow-[0_10px_28px_rgba(0,0,0,0.12)]"
+                role={hasVideo ? 'button' : undefined}
+                tabIndex={hasVideo ? 0 : undefined}
+                aria-label={hasVideo ? `Play video: ${item.title.replace('\n', ' ')}` : undefined}
+                onClick={hasVideo ? () => setActiveVideoItem(item) : undefined}
+                onKeyDown={
+                  hasVideo
+                    ? (e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault()
+                          setActiveVideoItem(item)
+                        }
+                      }
+                    : undefined
+                }
+                className={`group relative rounded-[22px] sm:rounded-[24px] overflow-hidden bg-slate-900 h-[290px] sm:h-[310px] lg:h-[330px] xl:h-[345px] flex flex-col justify-end transition-all duration-300 hover:-translate-y-1.5 hover:shadow-[0_20px_40px_rgba(0,0,0,0.22)] shadow-[0_10px_28px_rgba(0,0,0,0.12)] ${
+                  hasVideo ? 'cursor-pointer' : ''
+                }`}
               >
                 {/* Background Activity Photo */}
                 <div className="absolute inset-0 w-full h-full overflow-hidden">
@@ -229,6 +260,13 @@ export default function BeyondClassroom() {
                   {/* Very light bottom vignette strictly for text legibility */}
                   <div className="absolute inset-0 bg-gradient-to-t from-black/30 via-transparent to-transparent pointer-events-none" />
                 </div>
+
+                {/* Video Play Indicator Badge when video URL is present */}
+                {hasVideo && (
+                  <div className="absolute top-3 right-3 z-20 w-8 h-8 rounded-full bg-black/50 backdrop-blur-md border border-white/30 text-white group-hover:bg-[#e31e24] group-hover:border-[#e31e24] flex items-center justify-center shadow-md transition-all duration-200">
+                    <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
+                  </div>
+                )}
 
                 {/* Full-width High-Transparency Glassmorphism Overlay */}
                 <div className="relative z-10 w-full m-0">
@@ -283,6 +321,62 @@ export default function BeyondClassroom() {
           })}
         </div>
       </div>
+
+      {/* Video Player Modal */}
+      {activeVideoItem && (() => {
+        const videoSource = resolveVideoPlaybackSource(activeVideoItem, API_BASE_URL)
+        if (!videoSource?.src) return null
+
+        return (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={activeVideoItem.title}
+            onClick={() => setActiveVideoItem(null)}
+            className="fixed inset-0 z-[9999] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4 sm:p-6"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="relative w-full max-w-4xl bg-slate-950 rounded-2xl overflow-hidden border border-white/15 shadow-2xl"
+            >
+              <div className="flex items-center justify-between px-4 py-3 bg-slate-900/90 border-b border-white/10 text-white">
+                <div className="min-w-0 pr-4">
+                  <p className="text-xs sm:text-sm font-semibold truncate">
+                    {activeVideoItem.title}
+                    {activeVideoItem.category ? ` • ${activeVideoItem.category}` : ''}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveVideoItem(null)}
+                  aria-label="Close video modal"
+                  className="w-8 h-8 rounded-full bg-white/10 hover:bg-[#e31e24] text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="relative bg-black aspect-video w-full">
+                {videoSource.isEmbed ? (
+                  <iframe
+                    src={videoSource.src}
+                    title={activeVideoItem.title}
+                    className="w-full h-full border-0"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    allowFullScreen
+                  />
+                ) : (
+                  <video
+                    src={videoSource.src}
+                    controls
+                    autoPlay
+                    className="w-full h-full bg-black"
+                  />
+                )}
+              </div>
+            </div>
+          </div>
+        )
+      })()}
     </section>
   )
 }

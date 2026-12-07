@@ -38,7 +38,12 @@ export interface TopBarApiResponse {
 export interface NewsTickerItem {
   id: number
   title: string
+  badge_text?: string | null
+  link_url?: string | null
+  pdf_path?: string | null
   pdf_url: string | null
+  sort_order?: number
+  is_active?: boolean
 }
 
 export interface NewsTickerApiResponse {
@@ -191,8 +196,13 @@ export interface BeyondClassroom {
   id: number
   title: string
   category: string | null
-  icon: string
-  image_path: string
+  icon?: string | null
+  image_path?: string | null
+  image_url?: string | null
+  video_url?: string | null
+  video_full_url?: string | null
+  is_external_video?: boolean
+  youtube_embed_url?: string | null
   sort_order: number
   is_active: boolean
   created_at?: string
@@ -410,6 +420,7 @@ export interface PrincipalData {
   profile_badge?: string | null
   name?: string | null
   sub_title?: string | null
+  qualifications?: string | null
   image_path?: string | null
   image_url?: string | null
   paragraph?: string | null
@@ -649,6 +660,8 @@ export interface AdmissionProcessStepItem {
   title: string
   description: string
   icon?: string | null
+  image_path?: string | null
+  image_url?: string | null
   sort_order?: number
   is_active?: boolean
   created_at?: string

@@ -10,21 +10,9 @@ import {
   Sparkles,
 } from 'lucide-react'
 import { getPrincipal } from '@/services/home.service'
-import { API_BASE_URL } from '@/services/api'
+import { API_BASE_URL } from '@/lib/axios'
+import { resolveBackendImageUrl } from '@/lib/utils'
 import type { PrincipalData } from '@/types/home.types'
-
-// Helper to resolve relative or absolute image URLs from backend
-function resolveImageUrl(imagePath?: string | null): string {
-  if (!imagePath || typeof imagePath !== 'string') return ''
-  const trimmed = imagePath.trim()
-  if (!trimmed) return ''
-  if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
-    return trimmed
-  }
-  const base = (process.env.NEXT_PUBLIC_API_BASE_URL || API_BASE_URL).replace(/\/+$/, '')
-  const clean = trimmed.startsWith('/') ? trimmed : `/${trimmed}`
-  return `${base}${clean}`
-}
 
 export default function PrincipalPage() {
   const [principal, setPrincipal] = useState<PrincipalData | null>(null)
@@ -68,7 +56,15 @@ export default function PrincipalPage() {
     }
   }, [principal])
 
-  const imgUrl = resolveImageUrl(principal?.image_path || principal?.image_url)
+  const imgUrl = resolveBackendImageUrl(
+    principal?.image_url || principal?.image_path,
+    API_BASE_URL,
+    ''
+  )
+
+  const isPrincipalActive = Boolean(
+    principal && (principal.is_active === true || (principal.is_active as unknown) === 1)
+  )
 
   return (
     <div className="min-h-screen flex flex-col bg-white text-slate-800 antialiased selection:bg-red-500 selection:text-white">
@@ -131,7 +127,7 @@ export default function PrincipalPage() {
         )}
 
         {/* No Active Content Notice */}
-        {!isLoading && !error && (!principal || principal.is_active !== true) && (
+        {!isLoading && !error && !isPrincipalActive && (
           <div className="max-w-md mx-auto my-16 text-center p-8 bg-slate-50 rounded-2xl border border-slate-200">
             <p className="text-sm font-semibold text-slate-600">
               No active Principal message available at this time.
@@ -140,7 +136,7 @@ export default function PrincipalPage() {
         )}
 
         {/* 3. Principal Profile & Core Address (rendered only when is_active is true) */}
-        {!isLoading && principal && principal.is_active === true && (
+        {!isLoading && isPrincipalActive && principal && (
           <section
             id="message"
             className="py-14 sm:py-20 bg-gradient-to-b from-slate-100/70 via-slate-50 to-slate-100/70 scroll-mt-20"
@@ -196,6 +192,11 @@ export default function PrincipalPage() {
                             {principal.sub_title && (
                               <p className="text-xs sm:text-sm font-semibold text-[#111] mt-2">
                                 {principal.sub_title}
+                              </p>
+                            )}
+                            {principal.qualifications && (
+                              <p className="text-xs sm:text-[13px] font-medium text-slate-600 mt-1">
+                                {principal.qualifications}
                               </p>
                             )}
                           </div>
@@ -307,7 +308,7 @@ export default function PrincipalPage() {
                       {principal.quote && (
                         <div className="my-6 p-4 sm:p-5 rounded-xl bg-amber-50/60 border-l-4 border-[#dc2626] shadow-2xs">
                           <p className="text-[15px] sm:text-[16px] font-extrabold text-[#031c3f] italic leading-relaxed">
-                            &ldquo;{principal.quote}&rdquo;
+                            &ldquo;{principal.quote.replace(/^[“"]|[”"]$/g, '')}&rdquo;
                           </p>
                         </div>
                       )}
