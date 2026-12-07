@@ -282,6 +282,7 @@ export default function ProgrammeDetailPage({ slug: propSlug, journeyId: propJou
           <>
             {/* 2. Hero Section */}
             <PageHero
+              bannerSlug="academics"
               breadcrumb="Academic Journey"
               title={heroTitleParts.title}
               titleHighlight={heroTitleParts.titleHighlight}

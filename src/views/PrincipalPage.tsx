@@ -73,15 +73,7 @@ export default function PrincipalPage() {
 
       <main className="flex-1">
         {/* 2. Hero Section */}
-        <PageHero
-          breadcrumb="Principal's Message"
-          title="Principal's"
-          titleHighlight="Message"
-          subtitle="Empowering Minds and Enriching Lives."
-          description="At JRS International School, we believe that every child has unique potential, and meaningful education is about discovering, nurturing and transforming that potential into purpose."
-          imageSrc="/images/campus-building.jpg"
-          imageAlt="JRS International School Campus"
-        />
+        <PageHero bannerSlug="principal" />
 
         {/* Loading State Skeleton */}
         {isLoading && (

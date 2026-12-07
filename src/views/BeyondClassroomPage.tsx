@@ -26,15 +26,7 @@ export default function BeyondClassroomPage() {
       <main className="flex-1">
         {/* 2. Hero Banner */}
         <PageHero
-          breadcrumb="Beyond Classroom"
-          title="Beyond The"
-          titleHighlight="Classroom"
-          subtitle="Nurturing Creativity, Athletics, Character & Life Skills."
-          description="We empower students to discover their passions, develop talents, and build character beyond the classroom."
-          descriptionStyle={{ lineHeight: '25px' }}
-          descriptionClassName="leading-[25px] md:leading-[25px]"
-          imageSrc="/images/beyond-hero.png"
-          imageAlt="JRS International School Beyond Classroom Activities"
+          bannerSlug="beyond"
           imagePosition="object-cover object-center md:object-[center_35%]"
         />
 

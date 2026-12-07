@@ -181,15 +181,7 @@ export default function GalleryPage() {
 
       <main className="flex-1">
         {/* 2. Hero Section */}
-        <PageHero
-          breadcrumb="Gallery"
-          title="Photo & Event"
-          titleHighlight="Gallery"
-          subtitle="Moments of Excellence, Passion & Achievement"
-          description="Explore vibrant campus life, extracurricular achievements, sports, and cultural milestones celebrated at JRS International School."
-          imageSrc="/images/campus-building.jpg"
-          imageAlt="JRS International School Gallery"
-        />
+        <PageHero bannerSlug="gallery" />
 
         {/* 3. Unified Masonry Gallery Section */}
         <section id="gallery-grid" className="py-12 sm:py-16 md:py-20 bg-white scroll-mt-20">

@@ -81,15 +81,7 @@ export default function ChairmanPage() {
 
       <main className="flex-1">
         {/* 2. Hero Banner */}
-        <PageHero
-          breadcrumb="Chairman of JRS"
-          title="Chairman of"
-          titleHighlight="JRS"
-          subtitle="Inspiring a Culture of Inquiry, Character & Leadership."
-          description="Dedicated to fostering an educational ecosystem where academic brilliance, moral integrity, and modern global competencies thrive together."
-          imageSrc="/images/campus-building.jpg"
-          imageAlt="JRS International School Campus"
-        />
+        <PageHero bannerSlug="chairman" />
 
         {/* Loading State Skeleton */}
         {isLoading && (

@@ -152,15 +152,7 @@ export default function MediaPage() {
 
       <main className="flex-1">
         {/* 2. Hero Section */}
-        <PageHero
-          breadcrumb="News & Media"
-          title="News &"
-          titleHighlight="Media"
-          subtitle="JRS INTERNATIONAL SCHOOL"
-          description="Explore our latest newspaper features, media coverage, achievements, and vibrant happenings from JRS International School, Hyderabad."
-          imageSrc="/images/campus-building.jpg"
-          imageAlt="JRS International School News & Media"
-        />
+        <PageHero bannerSlug="media" />
 
         {/* 3. Single Unified Media Section */}
         <section

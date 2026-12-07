@@ -17,6 +17,7 @@ import type {
   AdmissionEnquiryOptionsResponse,
   AdmissionBrochureData,
   AdmissionPopupData,
+  BreadcrumbBannerItem,
   BeyondClassroomsApiResponse,
   BeyondClassroomResponse,
   EventsApiResponse,
@@ -186,6 +187,55 @@ export const getNewsTicker = async (): Promise<NewsTickerApiResponse> => {
 export const getHomeBanner = async (): Promise<HomeBannerApiResponse> => {
   const response = await apiClient.get(apiConfig.home.homeBanner);
   return response.data;
+};
+
+let breadcrumbBannersPromise: Promise<BreadcrumbBannerItem[]> | null = null;
+
+// Get All Breadcrumb Banners (cached per page session)
+export const getBreadcrumbBanners = async (slug?: string): Promise<BreadcrumbBannerItem[]> => {
+  if (!slug && breadcrumbBannersPromise) {
+    return breadcrumbBannersPromise;
+  }
+
+  const requestPromise = apiClient
+    .get(apiConfig.home.breadcrumbBanners, {
+      params: slug ? { slug } : undefined,
+    })
+    .then((response) => (Array.isArray(response.data?.data) ? response.data.data : []))
+    .catch((error: any) => {
+      if (!slug) {
+        breadcrumbBannersPromise = null;
+      }
+      if (error?.response?.status === 404) {
+        return [];
+      }
+      throw error;
+    });
+
+  if (!slug) {
+    breadcrumbBannersPromise = requestPromise;
+  }
+
+  return requestPromise;
+};
+
+// Get Single Breadcrumb Banner by Page Slug
+export const getBreadcrumbBannerBySlug = async (
+  slug: string
+): Promise<BreadcrumbBannerItem | null> => {
+  const normalized = slug.trim().toLowerCase();
+  if (!normalized) return null;
+
+  const list = await getBreadcrumbBanners();
+  const matchedFromAll = list.find(
+    (item) => item.page_slug?.trim().toLowerCase() === normalized
+  );
+  if (matchedFromAll) return matchedFromAll;
+
+  const filteredList = await getBreadcrumbBanners(slug);
+  return (
+    filteredList.find((item) => item.page_slug?.trim().toLowerCase() === normalized) ?? null
+  );
 };
 
 // Get Features
@@ -588,6 +638,8 @@ const homeService = {
   getTopBar,
   getNewsTicker,
   getHomeBanner,
+  getBreadcrumbBanners,
+  getBreadcrumbBannerBySlug,
   getFeatures,
   getStats,
   getHeroSlider,

@@ -161,17 +161,11 @@ export default function LifeSkillsPage() {
       <main className="flex-1">
         {/* 2. Hero Section */}
         <PageHero
+          bannerSlug="videos"
           parentBreadcrumb={{
             label: 'Gallery',
             href: '/gallery',
           }}
-          breadcrumb="Create Life Skills"
-          title="Create"
-          titleHighlight="Life Skills"
-          subtitle="STUDENT DISCUSSIONS & SESSIONS"
-          description="Watch our students in action developing communication, critical thinking, debate skills, and creative expression."
-          imageSrc="/images/video-life-skills-1.jpg"
-          imageAlt="JRS International School Student Discussions and Sessions"
           imagePosition="object-cover object-center"
           overlayType="cinematic"
         />

@@ -193,15 +193,7 @@ export default function ContactPage() {
 
       <main className="flex-1">
         {/* 2. Hero Section */}
-        <PageHero
-          breadcrumb="Contact Us"
-          title="Get in"
-          titleHighlight="Touch"
-          subtitle="We're Here to Help You and Your Child."
-          description="Have questions about admissions, CBSE curriculum, campus tours, or school transport? Reach out to our admissions team or visit our Narapally campus."
-          imageSrc="/images/campus-building.jpg"
-          imageAlt="JRS International School Campus Building"
-        />
+        <PageHero bannerSlug="contact" />
 
         {/* 3. Quick Contact Information Cards */}
         <section className="py-10 bg-slate-50/70 border-b border-slate-100">

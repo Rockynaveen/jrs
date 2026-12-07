@@ -839,3 +839,30 @@ export interface AdmissionPopupApiResponse {
   message?: string
   data: AdmissionPopupData | null
 }
+
+export interface BreadcrumbBannerStat {
+  id: number
+  icon?: string | null
+  value: string
+  label: string
+  sort_order?: number
+}
+
+export interface BreadcrumbBannerItem {
+  id: number
+  page_name: string
+  page_slug: string
+  breadcrumb_title: string
+  title: string
+  highlighted_title?: string | null
+  background_image?: string | null
+  stats?: BreadcrumbBannerStat[]
+  created_at?: string
+  updated_at?: string
+}
+
+export interface BreadcrumbBannersApiResponse {
+  success: boolean
+  count?: number
+  data: BreadcrumbBannerItem[]
+}

@@ -460,12 +460,10 @@ export default function EventsPage() {
       <main className="flex-1 w-full bg-white">
         {/* Hero Section with Breadcrumb */}
         <PageHero
-          breadcrumb="Events"
-          title="Campus"
-          titleHighlight="Events"
-          subtitle="Celebrating Cultural Milestones, Achievements & Student Life."
-          imageSrc="/images/campus-building.jpg"
-          imageAlt="JRS International School Events"
+          bannerSlug="events"
+          fallbackBreadcrumb="Events"
+          fallbackTitle="Campus"
+          fallbackTitleHighlight="Events"
         />
 
         <div className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-8 pt-8 sm:pt-10 pb-16 sm:pb-24">

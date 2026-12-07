@@ -24,15 +24,7 @@ export default function EducationalSocietyPage() {
 
       <main className="flex-1">
         {/* 2. Hero Banner */}
-        <PageHero
-          breadcrumb="Educational Society"
-          title="Educational Society —"
-          titleHighlight="Managing Committee"
-          subtitle="Distinguished Governing Body & Leadership"
-          description="Distinguished governing body steering the vision, academic excellence, statutory compliance, and strategic growth of JRS International School."
-          imageSrc="/images/campus-building.jpg"
-          imageAlt="JRS International School Campus"
-        />
+        <PageHero bannerSlug="educational-society" />
 
         {/* 3. Managing Committee Section */}
         <AboutManagingCommittee />

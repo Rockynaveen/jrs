@@ -3,6 +3,7 @@ export const apiConfig = {
     topBar: '/api/top-bar',
     newsTicker: '/api/news-ticker',
     homeBanner: '/api/home-banner',
+    breadcrumbBanners: '/api/breadcrumb-banners',
     features: '/api/features',
     stats: '/api/stats',
     heroSlider: '/api/hero-slider',
@@ -69,6 +70,7 @@ export const apiConfig = {
   photoGallery: '/api/photo-gallery',
   videoGallery: '/api/video-gallery',
   campus360: '/api/360-campus',
+  breadcrumbBanners: '/api/breadcrumb-banners',
 }
 
 export const API_ENDPOINTS = apiConfig

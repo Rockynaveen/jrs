@@ -159,13 +159,9 @@ export default function Campus360Page() {
       <main className="flex-1 bg-white">
         {/* 2. Hero Section */}
         <PageHero
-          breadcrumb="Gallery"
-          title={albumTitle}
+          bannerSlug="360-degree-campus"
+          title={albumTitle || undefined}
           titleHighlight={albumHighlight || undefined}
-          subtitle={albumBadge || undefined}
-          description={albumDescription || undefined}
-          imageSrc="/images/campus-building.jpg"
-          imageAlt={albumTitle || 'JRS International School 360 Degree Campus Tour'}
         />
 
         {/* 3. Campus 360° Perspectives & Photo Highlights */}

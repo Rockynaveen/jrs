@@ -24,15 +24,7 @@ export default function SchoolManagementCommitteePage() {
 
       <main className="flex-1">
         {/* 2. Hero Banner */}
-        <PageHero
-          breadcrumb="School Management Committee"
-          title="School Management"
-          titleHighlight="Committee"
-          subtitle="Governing Body & Institutional Leadership"
-          description="The School Management Committee (SMC) ensures academic integrity, statutory compliance, student welfare, and continuous institutional growth at JRS International School."
-          imageSrc="/images/campus-building.jpg"
-          imageAlt="JRS International School Campus"
-        />
+        <PageHero bannerSlug="school-management-committee" />
 
         {/* 3. SMC Cards Section */}
         <AboutSchoolManagementCommittee />

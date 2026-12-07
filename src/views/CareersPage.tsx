@@ -268,12 +268,7 @@ export default function CareersPage() {
       <main className="flex-1">
         {/* 2. Hero Section */}
         <PageHero
-          breadcrumb="Careers"
-          title="Careers"
-          titleHighlight="@ JRS"
-          subtitle="Be a part of a team that shapes brighter futures."
-          imageSrc="/images/careers-hero.jpg"
-          imageAlt="Careers at JRS International School"
+          bannerSlug="careers"
           imagePosition="object-cover object-[center_35%]"
         />
 

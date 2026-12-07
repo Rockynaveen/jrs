@@ -141,14 +141,7 @@ export default function FacilitiesPage() {
 
       <main className="flex-1">
         {/* 2. Hero Section */}
-        <PageHero
-          breadcrumb="Facilities"
-          title="State-of-the-Art"
-          titleHighlight="Facilities"
-          subtitle="World Class Infrastructure with Elegant Ambience."
-          imageSrc="/images/campus-building.jpg"
-          imageAlt="JRS International School Facilities"
-        />
+        <PageHero bannerSlug="facilities" />
 
         {/* 3. Simple & Clean Facilities Section */}
         <section id="facilities-list" className="py-10 bg-white">

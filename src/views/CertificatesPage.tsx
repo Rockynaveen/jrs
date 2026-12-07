@@ -154,16 +154,10 @@ export default function CertificatesPage() {
       <main className="flex-1">
         {/* 2. Hero Banner */}
         <PageHero
-          breadcrumb={disclosure?.header?.breadcrumb || 'Home > Mandatory Disclosure'}
-          title={titleParts.title}
-          titleHighlight={titleParts.highlight}
-          subtitle={disclosure?.header?.subtitle || 'CBSE Public Disclosure & Statutory Compliance'}
-          description={
-            disclosure?.header?.description ||
-            'In compliance with CBSE regulations, here are the mandatory public disclosures, statutory certificates, infrastructure details, and academic records for JRS International School.'
-          }
-          imageSrc="/images/campus-building.jpg"
-          imageAlt="JRS International School Campus"
+          bannerSlug="mandatory-disclosure"
+          breadcrumb={disclosure?.header?.breadcrumb || undefined}
+          title={disclosure?.header?.title ? titleParts.title : undefined}
+          titleHighlight={disclosure?.header?.title ? titleParts.highlight : undefined}
         />
 
         {/* 3. Main Tables Section */}
