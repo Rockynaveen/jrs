@@ -8,7 +8,7 @@ export default function AboutHero() {
   return (
     <PageHero
       bannerSlug="about"
-      className="!h-[80vh] !min-h-[70vh] !h-[70dvh] !min-h-[70dvh]"
+      className="!h-auto !min-h-[460px] sm:!h-[70dvh] sm:!min-h-[70dvh]"
       renderChildren={(banner, isLoading) => (
         <AboutStats stats={banner?.stats} isLoading={isLoading} />
       )}

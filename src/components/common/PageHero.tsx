@@ -194,7 +194,7 @@ export default function PageHero({
       <div
         className={`relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full flex-1 flex flex-col justify-center ${
           hasSlotContent
-            ? 'pt-3 sm:pt-4 md:pt-6 pb-28 sm:pb-32 md:pb-[130px]'
+            ? 'pt-3 sm:pt-4 md:pt-6 pb-44 sm:pb-32 md:pb-[130px]'
             : 'pt-3 sm:pt-4 md:pt-6 pb-6 sm:pb-8 md:pb-10'
         }`}
       >
