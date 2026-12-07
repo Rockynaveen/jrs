@@ -1,6 +1,7 @@
 'use client'
 
-import React from 'react'
+import React, { useState, useEffect, useCallback, useMemo } from 'react'
+import AOS from 'aos'
 import {
   Palette,
   Music,
@@ -13,89 +14,174 @@ import {
   Compass,
   Users,
   BrainCircuit,
+  Flame,
+  FlaskConical,
+  Activity,
+  Dumbbell,
+  Bike,
+  Star,
+  BookOpen,
+  Camera,
 } from 'lucide-react'
 import SchoolImage from '@/components/common/SchoolImage'
+import { getBeyondClassrooms } from '@/services/home.service'
+import { API_BASE_URL } from '@/services/api'
+import type { BeyondClassroom } from '@/types/home.types'
 
-export default function AboutBeyond() {
-  const activities = [
-    {
-      title: 'Art & Painting',
-      category: 'Creative Expression',
-      icon: Palette,
-      src: '/images/primary-school-study.jpg',
-      accent: 'from-pink-500 to-rose-600',
-    },
-    {
-      title: 'Cognospace ',
-      category: 'Cognospace Central Zone ',
-      icon: BrainCircuit,
-      src: '/images/facilities/cognospace.jpg',
-      accent: 'from-emerald-500 to-teal-600',
-    },
-    {
-      title: 'Music',
-      category: 'Vocal & Instruments',
-      icon: Music,
-      src: '/images/music.jpg',
-      accent: 'from-blue-500 to-indigo-600',
-    },
-    {
-      title: 'Dance',
-      category: 'Rhythm & Grace',
-      icon: Sparkles,
-      src: '/images/dance.jpg',
-      accent: 'from-purple-500 to-fuchsia-600',
-    },
-    {
-      title: 'Karate',
-      category: 'Discipline & Defense',
-      icon: Shield,
-      src: '/images/about karate.webp',
-      accent: 'from-red-600 to-rose-700',
-    },
-    {
-      title: 'Yoga',
-      category: 'Mind & Wellness',
-      icon: Heart,
-      src: '/images/yoga.jpg',
-      accent: 'from-emerald-500 to-teal-600',
-    },
-    {
-      title: 'Skating',
-      category: 'Balance & Speed',
-      icon: Wind,
-      src: '/images/skating.jpg',
-      accent: 'from-cyan-500 to-blue-600',
-    },
-    {
-      title: 'Games & Sports',
-      category: 'Fitness & Teamwork',
-      icon: Trophy,
-      src: '/images/sports.jpg',
-      accent: 'from-amber-500 to-orange-600',
-    },
-    {
-      title: 'Project Work',
-      category: 'Research & Labs',
-      icon: Lightbulb,
-      src: '/images/science-lab.jpg',
-      accent: 'from-violet-500 to-purple-600',
-    },
-    {
-      title: 'Excursions & Trips',
-      category: 'Experiential Tours',
-      icon: Compass,
-      src: '/images/transport.jpg',
-      accent: 'from-teal-500 to-emerald-600',
-    },
-    {
-      title: 'Clubs & Activities',
-      category: 'Leadership & Social',
-      icon: Users,
-      src: '/images/library.jpg',
-      accent: 'from-sky-500 to-blue-600',
-    },
-  ]
+// Single declaration of accent gradients for dynamic activity cards
+const ACCENT_GRADIENTS = [
+  'from-pink-500 to-rose-600',
+  'from-emerald-500 to-teal-600',
+  'from-blue-500 to-indigo-600',
+  'from-purple-500 to-fuchsia-600',
+  'from-red-600 to-rose-700',
+  'from-cyan-500 to-blue-600',
+  'from-amber-500 to-orange-600',
+  'from-violet-500 to-purple-600',
+  'from-teal-500 to-emerald-600',
+  'from-sky-500 to-blue-600',
+]
+
+// Lucide icons map for dynamic lookup
+const LUCIDE_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
+  palette: Palette,
+  art: Palette,
+  painting: Palette,
+  cognospace: BrainCircuit,
+  brain: BrainCircuit,
+  braincircuit: BrainCircuit,
+  music: Music,
+  dance: Sparkles,
+  sparkles: Sparkles,
+  karate: Shield,
+  shield: Shield,
+  yoga: Heart,
+  heart: Heart,
+  skating: Wind,
+  wind: Wind,
+  sports: Trophy,
+  trophy: Trophy,
+  project: Lightbulb,
+  lightbulb: Lightbulb,
+  excursion: Compass,
+  trips: Compass,
+  compass: Compass,
+  clubs: Users,
+  users: Users,
+  flame: Flame,
+  flask: FlaskConical,
+  science: FlaskConical,
+  flaskconical: FlaskConical,
+  activity: Activity,
+  dumbbell: Dumbbell,
+  bike: Bike,
+  star: Star,
+  book: BookOpen,
+  camera: Camera,
+}
+
+// Dynamic Icon resolver supporting URLs, Bootstrap Icons classes/names, and Lucide icon components
+function DynamicActivityIcon({ icon }: { icon?: string | null }) {
+  if (!icon || typeof icon !== 'string' || !icon.trim()) {
+    return <Sparkles className="w-4 h-4 transition-colors" />
+  }
+
+  const trimmed = icon.trim()
+
+  // 1. Direct Image or SVG URL
+  if (
+    trimmed.startsWith('http://') ||
+    trimmed.startsWith('https://') ||
+    trimmed.startsWith('/')
+  ) {
+    return <img src={trimmed} alt="" className="w-4 h-4 object-contain" />
+  }
+
+  // 2. Explicit icon class names (e.g. "bi bi-...", "bi-...", "fa-...", "ri-...")
+  if (
+    trimmed.includes(' ') ||
+    trimmed.startsWith('bi-') ||
+    trimmed.startsWith('fa-') ||
+    trimmed.startsWith('ri-')
+  ) {
+    const fullClass =
+      !trimmed.includes(' ') && trimmed.startsWith('bi-')
+        ? `bi ${trimmed}`
+        : trimmed
+    return <i className={`${fullClass} text-[15px] sm:text-[16px] leading-none transition-colors`} />
+  }
+
+  // 3. Lucide icon lookup by normalized name
+  const cleanKey = trimmed.toLowerCase().replace(/[-_\s]/g, '')
+  const LucideComp = LUCIDE_ICONS[cleanKey]
+  if (LucideComp) {
+    return <LucideComp className="w-4 h-4 transition-colors" />
+  }
+
+  // 4. Fallback to Bootstrap icon by name
+  return <i className={`bi bi-${trimmed} text-[15px] sm:text-[16px] leading-none transition-colors`} />
+}
+
+// Helper to resolve absolute or relative image URLs from backend
+function resolveImageUrl(imagePath?: string | null): string {
+  if (!imagePath || typeof imagePath !== 'string') return ''
+  const trimmed = imagePath.trim()
+  if (!trimmed) return ''
+  if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+    return trimmed
+  }
+  const base = (process.env.NEXT_PUBLIC_API_BASE_URL || API_BASE_URL).replace(/\/+$/, '')
+  const clean = trimmed.startsWith('/') ? trimmed : `/${trimmed}`
+  return `${base}${clean}`
+}
+
+export interface AboutBeyondProps {
+  initialActivities?: BeyondClassroom[]
+}
+
+export default function AboutBeyond({ initialActivities }: AboutBeyondProps = {}) {
+  const [activities, setActivities] = useState<BeyondClassroom[]>(initialActivities || [])
+  const [isLoading, setIsLoading] = useState<boolean>(!initialActivities)
+  const [error, setError] = useState<string | null>(null)
+
+  const fetchActivities = useCallback(async () => {
+    setIsLoading(true)
+    setError(null)
+    try {
+      const response = await getBeyondClassrooms()
+      if (response?.success && Array.isArray(response.data)) {
+        setActivities(response.data)
+      } else if (Array.isArray(response)) {
+        setActivities(response)
+      } else {
+        setActivities([])
+      }
+    } catch (err) {
+      console.warn('Failed to load beyond classroom activities:', err)
+      setError('Unable to load activities at this time.')
+    } finally {
+      setIsLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!initialActivities) {
+      fetchActivities()
+    }
+  }, [fetchActivities, initialActivities])
+
+  // Only display active activities and sort by backend sort_order
+  const activeActivities = useMemo(() => {
+    return activities
+      .filter((act) => act.is_active === true)
+      .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
+  }, [activities])
+
+  useEffect(() => {
+    if (activeActivities.length > 0) {
+      AOS.refresh()
+    }
+  }, [activeActivities])
 
   return (
     <section id="beyond-classroom" className="py-16 sm:py-20 bg-white overflow-hidden">
@@ -125,54 +211,108 @@ export default function AboutBeyond() {
           </p>
         </div>
 
-        {/* 10 Activities in Harmonious 5-Column Grid */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5 sm:gap-5">
-          {activities.map((act, index) => {
-            const Icon = act.icon
-            return (
+        {/* Loading State: Shimmer Skeletons */}
+        {isLoading && (
+          <div
+            className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5 sm:gap-5"
+            aria-busy="true"
+            aria-label="Loading beyond classroom activities"
+          >
+            {[...Array(5)].map((_, i) => (
               <div
-                key={index}
-                data-aos="fade-up"
-                data-aos-delay={index * 50}
-                className="group relative rounded-2xl sm:rounded-3xl overflow-hidden aspect-[4/5] bg-slate-900 shadow-sm hover:shadow-2xl hover:-translate-y-1.5 transition-all duration-300 border border-slate-200/80 cursor-default"
+                key={i}
+                className="relative rounded-2xl sm:rounded-3xl overflow-hidden aspect-[4/5] bg-slate-900/90 animate-pulse border border-slate-700/50 flex flex-col justify-between p-3.5 sm:p-4"
               >
-                {/* Full-bleed Activity Photo with Zoom Animation */}
-                <SchoolImage
-                  src={act.src}
-                  alt={act.title}
-                  className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700 ease-out"
-                  fallbackText={act.src}
-                  fallbackBg="from-slate-800 to-slate-900"
-                />
-
-                {/* Dark Gradient Overlay: Black from below, reducing bottom to top, 0 opacity at top */}
-                <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/35 via-50% to-transparent pointer-events-none transition-opacity duration-300" />
-
-                {/* Top Subtle Pill with Icon */}
-                <div className="absolute top-3 left-3 z-10">
-                  <div className="w-8 h-8 rounded-full bg-white/20 backdrop-blur-md border border-white/30 flex items-center justify-center text-white shadow-md group-hover:scale-110 group-hover:bg-white group-hover:text-[#e31e24] transition-all duration-300">
-                    <Icon className="w-4 h-4" />
-                  </div>
-                </div>
-
-                {/* Bottom Content Overlay */}
-                <div className="absolute inset-x-0 bottom-0 p-3.5 sm:p-4 z-10 flex flex-col justify-end">
-                  <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-amber-300/90 group-hover:text-amber-300 transition-colors">
-                    {act.category}
-                  </span>
-                  <h3 className="text-sm sm:text-base font-semibold text-white tracking-tight leading-snug mt-0.5 group-hover:text-white transition-colors">
-                    {act.title}
-                  </h3>
-
-                  {/* Expanding Accent Underline on Hover */}
-                  <div
-                    className={`h-0.5 w-0 group-hover:w-full bg-gradient-to-r ${act.accent} rounded-full mt-2 transition-all duration-300`}
-                  />
+                <div className="w-8 h-8 rounded-full bg-slate-700/80" />
+                <div className="space-y-2">
+                  <div className="h-2.5 w-16 bg-slate-700/80 rounded" />
+                  <div className="h-4 w-28 bg-slate-700/80 rounded" />
+                  <div className="h-0.5 w-12 bg-slate-700/60 rounded" />
                 </div>
               </div>
-            )
-          })}
-        </div>
+            ))}
+          </div>
+        )}
+
+        {/* Error State */}
+        {!isLoading && error && (
+          <div
+            className="text-center py-12 px-4 rounded-2xl bg-red-50/70 border border-red-100 max-w-xl mx-auto my-6"
+            role="alert"
+          >
+            <p className="text-sm font-medium text-red-700 mb-3">{error}</p>
+            <button
+              onClick={() => fetchActivities()}
+              className="inline-flex items-center gap-2 px-5 py-2 text-xs font-bold text-white bg-[#e31e24] hover:bg-[#c9181e] rounded-full transition-all duration-200 shadow-sm cursor-pointer"
+            >
+              Try Again
+            </button>
+          </div>
+        )}
+
+        {/* Empty State */}
+        {!isLoading && !error && activeActivities.length === 0 && (
+          <div className="text-center py-12 px-4 rounded-2xl bg-slate-50 border border-slate-100 max-w-xl mx-auto my-6">
+            <p className="text-sm text-slate-500 font-medium">
+              No beyond classroom activities available at this time.
+            </p>
+          </div>
+        )}
+
+        {/* Dynamic Activities Grid */}
+        {!isLoading && !error && activeActivities.length > 0 && (
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5 sm:gap-5">
+            {activeActivities.map((act, index) => {
+              const accentGradient = ACCENT_GRADIENTS[index % ACCENT_GRADIENTS.length]
+              const imgUrl = resolveImageUrl(act.image_path)
+
+              return (
+                <div
+                  key={act.id || index}
+                  data-aos="fade-up"
+                  data-aos-delay={(index % 5) * 50}
+                  className="group relative rounded-2xl sm:rounded-3xl overflow-hidden aspect-[4/5] bg-slate-900 shadow-sm hover:shadow-2xl hover:-translate-y-1.5 transition-all duration-300 border border-slate-200/80 cursor-default"
+                >
+                  {/* Full-bleed Activity Photo with Zoom Animation */}
+                  <SchoolImage
+                    src={imgUrl}
+                    alt={act.title}
+                    className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700 ease-out"
+                    fallbackText={act.title}
+                    fallbackBg="from-slate-800 to-slate-900"
+                  />
+
+                  {/* Dark Gradient Overlay: Black from below, reducing bottom to top, 0 opacity at top */}
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/35 via-50% to-transparent pointer-events-none transition-opacity duration-300" />
+
+                  {/* Top Subtle Pill with Icon */}
+                  <div className="absolute top-3 left-3 z-10">
+                    <div className="w-8 h-8 rounded-full bg-white/20 backdrop-blur-md border border-white/30 flex items-center justify-center text-white shadow-md group-hover:scale-110 group-hover:bg-white group-hover:text-[#e31e24] transition-all duration-300">
+                      <DynamicActivityIcon icon={act.icon} />
+                    </div>
+                  </div>
+
+                  {/* Bottom Content Overlay */}
+                  <div className="absolute inset-x-0 bottom-0 p-3.5 sm:p-4 z-10 flex flex-col justify-end">
+                    {act.category && act.category.trim() ? (
+                      <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-amber-300/90 group-hover:text-amber-300 transition-colors">
+                        {act.category}
+                      </span>
+                    ) : null}
+                    <h3 className="text-sm sm:text-base font-semibold text-white tracking-tight leading-snug mt-0.5 group-hover:text-white transition-colors">
+                      {act.title}
+                    </h3>
+
+                    {/* Expanding Accent Underline on Hover */}
+                    <div
+                      className={`h-0.5 w-0 group-hover:w-full bg-gradient-to-r ${accentGradient} rounded-full mt-2 transition-all duration-300`}
+                    />
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        )}
       </div>
     </section>
   )

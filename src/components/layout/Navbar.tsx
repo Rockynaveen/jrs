@@ -1,8 +1,63 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useState, useEffect, useMemo, useRef } from 'react'
 import Link from 'next/link'
-import { Menu, X, ChevronDown, ChevronRight, Phone, Mail, FileText, Award, Download } from 'lucide-react'
+import {
+  Menu,
+  X,
+  ChevronDown,
+  ChevronRight,
+  Phone,
+  Mail,
+  FileText,
+  Award,
+  Download,
+  Loader2,
+  AlertCircle,
+  CheckCircle2,
+} from 'lucide-react'
+import { getTopBar, getAdmissionBrochure } from '@/services/home.service'
+import { API_BASE_URL } from '@/lib/axios'
+import { resolveAdmissionBrochureUrl, openExternalPdf } from '@/lib/utils'
+import type { TopBarData, TopBarPhone } from '@/types/home.types'
+
+const FALLBACK_TOP_BAR: TopBarData = {
+  phone: {
+    label: '+91 92814 09672',
+    href: 'tel:+919281409672',
+    highlight_color: '#e31e24',
+  },
+  phone_2: {
+    label: '+91 92814 09675',
+    href: 'tel:+919281409675',
+    highlight_color: '#e31e24',
+  },
+  phones: [
+    {
+      label: '+91 92814 09672',
+      href: 'tel:+919281409672',
+      highlight_color: '#e31e24',
+    },
+    {
+      label: '+91 92814 09675',
+      href: 'tel:+919281409675',
+      highlight_color: '#e31e24',
+    },
+  ],
+  email: {
+    label: 'Jrsinternationalschool6@gmail.com',
+    href: 'mailto:jrsinternationalschool6@gmail.com',
+  },
+  affiliation: {
+    label: 'CBSE Affiliated School',
+  },
+  school_prospectus: {
+    label: 'School Prospectus',
+    url: '/documents/jrs-school-brochure.pdf',
+    is_file: false,
+  },
+  is_active: true,
+}
 
 interface DropdownSubItem {
   name: string
@@ -16,6 +71,7 @@ interface DropdownItem {
   href: string
   target?: string
   rel?: string
+  isBrochureAction?: boolean
   subItems?: DropdownSubItem[]
 }
 
@@ -53,6 +109,115 @@ export default function Navbar({ activePage = 'home' }: NavbarProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [openMobileDropdown, setOpenMobileDropdown] = useState<string | null>(null)
   const [openMobileSubDropdown, setOpenMobileSubDropdown] = useState<string | null>(null)
+  const [isBrochureLoading, setIsBrochureLoading] = useState(false)
+  const [brochureFeedback, setBrochureFeedback] = useState<{
+    type: 'error' | 'success'
+    message: string
+  } | null>(null)
+  const feedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const [topBarData, setTopBarData] = useState<TopBarData>(FALLBACK_TOP_BAR)
+
+  useEffect(() => {
+    return () => {
+      if (feedbackTimerRef.current) {
+        clearTimeout(feedbackTimerRef.current)
+      }
+    }
+  }, [])
+
+  const showBrochureFeedback = (type: 'error' | 'success', message: string) => {
+    setBrochureFeedback({ type, message })
+    if (feedbackTimerRef.current) {
+      clearTimeout(feedbackTimerRef.current)
+    }
+    feedbackTimerRef.current = setTimeout(() => {
+      setBrochureFeedback(null)
+    }, 4500)
+  }
+
+  const handleDownloadBrochure = async (closeMobileMenu = false) => {
+    if (isBrochureLoading) return
+
+    setIsBrochureLoading(true)
+    setBrochureFeedback(null)
+
+    try {
+      const brochure = await getAdmissionBrochure()
+
+      if (!brochure || !brochure.is_active) {
+        showBrochureFeedback('error', 'Admission brochure is currently unavailable.')
+        return
+      }
+
+      const resolvedUrl = resolveAdmissionBrochureUrl(brochure, API_BASE_URL)
+      if (!resolvedUrl) {
+        showBrochureFeedback('error', 'Brochure PDF file is not available right now.')
+        return
+      }
+
+      if (closeMobileMenu) {
+        setMobileMenuOpen(false)
+      }
+
+      openExternalPdf(resolvedUrl)
+
+      showBrochureFeedback(
+        'success',
+        brochure.title ? `Opening ${brochure.title}...` : 'Opening Admission Brochure...'
+      )
+    } catch (error: any) {
+      console.error('Failed to fetch admission brochure:', error)
+      const apiMessage = error?.response?.data?.message
+      showBrochureFeedback(
+        'error',
+        apiMessage || 'Unable to load brochure right now. Please try again.'
+      )
+    } finally {
+      setIsBrochureLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    let isMounted = true
+
+    const fetchTopBarData = async () => {
+      try {
+        const response = await getTopBar()
+        if (isMounted && response?.success && response.data) {
+          setTopBarData(response.data)
+        }
+      } catch (error) {
+        console.error('Failed to load top bar data:', error)
+      }
+    }
+
+    fetchTopBarData()
+
+    return () => {
+      isMounted = false
+    }
+  }, [])
+
+  // Primary array: phones; fallback to [phone, phone_2]; filter out empty/invalid entries
+  const validPhones = useMemo(() => {
+    if (!topBarData) return []
+    const rawList =
+      topBarData.phones && topBarData.phones.length > 0
+        ? topBarData.phones
+        : [topBarData.phone, topBarData.phone_2].filter(Boolean) as TopBarPhone[]
+
+    return rawList.filter(
+      (p): p is TopBarPhone =>
+        Boolean(
+          p &&
+          typeof p.label === 'string' &&
+          p.label.trim().length > 0 &&
+          typeof p.href === 'string' &&
+          p.href.trim().length > 0
+        )
+    )
+  }, [topBarData])
 
   const navLinks: NavLinkItem[] = [
     { name: 'Home', href: '/', id: 'home' },
@@ -93,9 +258,8 @@ export default function Navbar({ activePage = 'home' }: NavbarProps) {
         { name: 'Admissions Overview', href: '/admissions' },
         {
           name: 'Download Brochure',
-          href: '/documents/jrs-school-brochure.pdf',
-          target: '_blank',
-          rel: 'noopener noreferrer',
+          href: '#download-brochure',
+          isBrochureAction: true,
         },
       ],
     },
@@ -113,88 +277,121 @@ export default function Navbar({ activePage = 'home' }: NavbarProps) {
     },
     { name: 'Contact', href: '/contact', id: 'contact' },
     { name: 'Careers', href: '/careers', id: 'careers' },
+    { name: 'Events', href: '/events', id: 'events' },
   ]
 
   return (
     <>
       <header className="fixed top-0 left-0 right-0 w-full z-50 bg-white border-b border-slate-100 shadow-sm transition-all duration-300 font-['Inter',sans-serif]">
-        {/* Top Bar: Above Header Navigation (hidden on mobile devices) */}
-        <div
-          style={{ backgroundColor: 'rgb(240, 244, 250)', fontFamily: "'Inter', sans-serif" }}
-          className="hidden md:block text-[#111] border-b border-slate-200/80 relative z-20 font-['Inter',sans-serif] font-medium"
-        >
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full flex items-center justify-between min-h-[34px] sm:min-h-[38px] py-1 gap-2 font-['Inter',sans-serif] font-medium">
-            {/* Left Contact & Affiliation Info */}
-            <div className="flex items-center gap-2 sm:gap-3 xl:gap-4 text-xs sm:text-[12px] xl:text-[13px] text-[#111] font-medium font-['Inter',sans-serif] min-w-0 shrink">
-              <div className="inline-flex items-center gap-1.5 text-[#111] font-medium shrink-0 font-['Inter',sans-serif]">
-                <span className="w-5 h-5 rounded-full bg-[#013aa3] text-white flex items-center justify-center shrink-0 shadow-xs mr-0.5">
-                  <Phone className="w-2.5 h-2.5 text-white stroke-[2.5]" />
-                </span>
-                <a
-                  href="tel:+919281409674"
-                  className="hover:text-[#e31e24] transition-colors whitespace-nowrap"
-                >
-                  +91 92814 09672
-                </a>
-                <span className="text-slate-400">,</span>
-                <a
-                  href="tel:+919281409672"
-                  className="hover:text-[#e31e24] transition-colors whitespace-nowrap"
-                >
-                  +91 92814 09675
-                </a>
+        {/* Top Bar: Above Header Navigation (hidden on mobile devices, conditionally rendered when is_active is true) */}
+        {topBarData.is_active && (
+          <div
+            style={{ backgroundColor: 'rgb(240, 244, 250)', fontFamily: "'Inter', sans-serif" }}
+            className="hidden md:block text-[#111] border-b border-slate-200/80 relative z-20 font-['Inter',sans-serif] font-medium"
+          >
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full flex items-center justify-between min-h-[34px] sm:min-h-[38px] py-1 gap-2 font-['Inter',sans-serif] font-medium">
+              {/* Left Contact & Affiliation Info */}
+              <div className="flex items-center gap-2 sm:gap-3 xl:gap-4 text-xs sm:text-[12px] xl:text-[13px] text-[#111] font-medium font-['Inter',sans-serif] min-w-0 shrink">
+                {validPhones.length > 0 && (
+                  <div className="inline-flex items-center gap-1.5 text-[#111] font-medium shrink-0 font-['Inter',sans-serif]">
+                    <span className="w-5 h-5 rounded-full bg-[#013aa3] text-white flex items-center justify-center shrink-0 shadow-xs mr-0.5">
+                      <Phone className="w-2.5 h-2.5 text-white stroke-[2.5]" />
+                    </span>
+                    {validPhones.map((phone, idx) => (
+                      <React.Fragment key={`${phone.href}-${idx}`}>
+                        {idx > 0 && <span className="text-slate-400">,</span>}
+                        <a
+                          href={phone.href}
+                          style={{
+                            transition: 'color 150ms ease-in-out',
+                          }}
+                          onMouseEnter={(e) => {
+                            if (phone.highlight_color) {
+                              e.currentTarget.style.color = phone.highlight_color
+                            }
+                          }}
+                          onMouseLeave={(e) => {
+                            e.currentTarget.style.color = ''
+                          }}
+                          className="hover:text-[#e31e24] transition-colors whitespace-nowrap"
+                        >
+                          {phone.label}
+                        </a>
+                      </React.Fragment>
+                    ))}
+                  </div>
+                )}
+
+                {topBarData.email?.label && topBarData.email?.href && (
+                  <>
+                    {validPhones.length > 0 && (
+                      <span className="text-slate-400 hidden md:inline shrink-0">•</span>
+                    )}
+                    <a
+                      href={topBarData.email.href}
+                      className="hidden md:inline-flex items-center gap-2 text-[#111] hover:text-[#e31e24] transition-colors font-medium shrink truncate max-w-[200px] lg:max-w-none font-['Inter',sans-serif] group"
+                    >
+                      <span className="w-5 h-5 rounded-full bg-[#013aa3] text-white flex items-center justify-center shrink-0 shadow-xs group-hover:bg-[#012f86] transition-colors">
+                        <Mail className="w-2.5 h-2.5 text-white stroke-[2.5]" />
+                      </span>
+                      <span className="text-[#111] font-['Inter',sans-serif] font-medium truncate group-hover:text-[#e31e24] transition-colors">
+                        {topBarData.email.label}
+                      </span>
+                    </a>
+                  </>
+                )}
+
+                {topBarData.affiliation?.label && (
+                  <>
+                    {(validPhones.length > 0 || (topBarData.email?.label && topBarData.email?.href)) && (
+                      <span className="text-slate-400 hidden xl:inline shrink-0">•</span>
+                    )}
+                    <span className="hidden xl:inline-flex items-center gap-2 text-[#111] font-medium shrink-0 font-['Inter',sans-serif] whitespace-nowrap">
+                      <span className="w-5 h-5 rounded-full bg-[#013aa3] text-white flex items-center justify-center shrink-0 shadow-xs">
+                        <Award className="w-2.5 h-2.5 text-white stroke-[2.5]" />
+                      </span>
+                      <span className="text-[#111] font-['Inter',sans-serif] font-medium">
+                        {topBarData.affiliation.label}
+                      </span>
+                    </span>
+                  </>
+                )}
               </div>
 
-              <span className="text-slate-400 hidden md:inline shrink-0">•</span>
+              {/* Right: Mandatory Disclosure & Quick links */}
+              <div className="flex items-center gap-2 sm:gap-3 xl:gap-4 text-xs sm:text-[12px] xl:text-[13px] text-[#111] font-medium shrink-0 font-['Inter',sans-serif]">
+                <Link
+                  href="/mandatory-disclosure"
+                  className="inline-flex items-center gap-2 font-medium text-[#111] hover:text-[#e31e24] transition-colors shrink-0 font-['Inter',sans-serif] whitespace-nowrap group"
+                >
+                  <span className="w-5 h-5 rounded-full bg-[#013aa3] text-white flex items-center justify-center shrink-0 shadow-xs group-hover:bg-[#012f86] transition-colors">
+                    <FileText className="w-2.5 h-2.5 text-white stroke-[2.5]" />
+                  </span>
+                  <span className="text-[#111] font-['Inter',sans-serif] font-medium group-hover:text-[#e31e24] transition-colors">Mandatory Disclosure</span>
+                </Link>
 
-              <a
-                href="mailto:jrsinternationalschool6@gmail.com"
-                className="hidden md:inline-flex items-center gap-2 text-[#111] hover:text-[#e31e24] transition-colors font-medium shrink truncate max-w-[200px] lg:max-w-none font-['Inter',sans-serif] group"
-              >
-                <span className="w-5 h-5 rounded-full bg-[#013aa3] text-white flex items-center justify-center shrink-0 shadow-xs group-hover:bg-[#012f86] transition-colors">
-                  <Mail className="w-2.5 h-2.5 text-white stroke-[2.5]" />
-                </span>
-                <span className="text-[#111] font-['Inter',sans-serif] font-medium truncate group-hover:text-[#e31e24] transition-colors">Jrsinternationalschool6@gmail.com</span>
-              </a>
-
-              <span className="text-slate-400 hidden xl:inline shrink-0">•</span>
-
-              <span className="hidden xl:inline-flex items-center gap-2 text-[#111] font-medium shrink-0 font-['Inter',sans-serif] whitespace-nowrap">
-                <span className="w-5 h-5 rounded-full bg-[#013aa3] text-white flex items-center justify-center shrink-0 shadow-xs">
-                  <Award className="w-2.5 h-2.5 text-white stroke-[2.5]" />
-                </span>
-                <span className="text-[#111] font-['Inter',sans-serif] font-medium">CBSE Affiliated School</span>
-              </span>
-            </div>
-
-            {/* Right: Mandatory Disclosure & Quick links */}
-            <div className="flex items-center gap-2 sm:gap-3 xl:gap-4 text-xs sm:text-[12px] xl:text-[13px] text-[#111] font-medium shrink-0 font-['Inter',sans-serif]">
-              <Link
-                href="/mandatory-disclosure"
-                className="inline-flex items-center gap-2 font-medium text-[#111] hover:text-[#e31e24] transition-colors shrink-0 font-['Inter',sans-serif] whitespace-nowrap group"
-              >
-                <span className="w-5 h-5 rounded-full bg-[#013aa3] text-white flex items-center justify-center shrink-0 shadow-xs group-hover:bg-[#012f86] transition-colors">
-                  <FileText className="w-2.5 h-2.5 text-white stroke-[2.5]" />
-                </span>
-                <span className="text-[#111] font-['Inter',sans-serif] font-medium group-hover:text-[#e31e24] transition-colors">Mandatory Disclosure</span>
-              </Link>
-
-              <span className="text-slate-400 hidden sm:inline shrink-0">•</span>
-
-              <a
-                href="/documents/jrs-school-brochure.pdf"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="hidden sm:inline-flex items-center gap-2 font-medium text-[#111] hover:text-[#e31e24] transition-colors shrink-0 font-['Inter',sans-serif] whitespace-nowrap group"
-              >
-                <span className="w-5 h-5 rounded-full bg-[#013aa3] text-white flex items-center justify-center shrink-0 shadow-xs group-hover:bg-[#012f86] transition-colors animate-top-to-down">
-                  <Download className="w-2.5 h-2.5 text-white stroke-[2.5]" />
-                </span>
-                <span className="text-[#111] font-['Inter',sans-serif] font-medium group-hover:text-[#e31e24] transition-colors">School Prospectus</span>
-              </a>
+                {topBarData.school_prospectus?.url && (
+                  <>
+                    <span className="text-slate-400 hidden sm:inline shrink-0">•</span>
+                    <a
+                      href={topBarData.school_prospectus.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="hidden sm:inline-flex items-center gap-2 font-medium text-[#111] hover:text-[#e31e24] transition-colors shrink-0 font-['Inter',sans-serif] whitespace-nowrap group"
+                    >
+                      <span className="w-5 h-5 rounded-full bg-[#013aa3] text-white flex items-center justify-center shrink-0 shadow-xs group-hover:bg-[#012f86] transition-colors animate-top-to-down">
+                        <Download className="w-2.5 h-2.5 text-white stroke-[2.5]" />
+                      </span>
+                      <span className="text-[#111] font-['Inter',sans-serif] font-medium group-hover:text-[#e31e24] transition-colors">
+                        {topBarData.school_prospectus.label || 'School Prospectus'}
+                      </span>
+                    </a>
+                  </>
+                )}
+              </div>
             </div>
           </div>
-        </div>
+        )}
 
         {/* Main Navigation */}
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
@@ -270,6 +467,23 @@ export default function Navbar({ activePage = 'home' }: NavbarProps) {
                                     </div>
                                   </div>
                                 </div>
+                              )
+                            }
+
+                            if (subItem.isBrochureAction) {
+                              return (
+                                <button
+                                  key={subItem.name}
+                                  type="button"
+                                  disabled={isBrochureLoading}
+                                  onClick={() => handleDownloadBrochure(false)}
+                                  className="w-full text-left flex items-center justify-between gap-2 px-4 py-2.5 text-sm font-medium text-[#111] hover:text-red-600 hover:bg-red-50/60 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-wait"
+                                >
+                                  <span>{isBrochureLoading ? 'Loading brochure...' : subItem.name}</span>
+                                  {isBrochureLoading && (
+                                    <Loader2 className="w-3.5 h-3.5 animate-spin text-red-600 shrink-0" />
+                                  )}
+                                </button>
                               )
                             }
 
@@ -413,6 +627,23 @@ export default function Navbar({ activePage = 'home' }: NavbarProps) {
                             )
                           }
 
+                          if (subItem.isBrochureAction) {
+                            return (
+                              <button
+                                key={subItem.name}
+                                type="button"
+                                disabled={isBrochureLoading}
+                                onClick={() => handleDownloadBrochure(true)}
+                                className="w-full text-left flex items-center justify-between gap-2 px-3 py-2 rounded-md text-sm font-medium text-[#111] hover:text-red-600 hover:bg-white transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-wait"
+                              >
+                                <span>{isBrochureLoading ? 'Loading brochure...' : subItem.name}</span>
+                                {isBrochureLoading && (
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin text-red-600 shrink-0" />
+                                )}
+                              </button>
+                            )
+                          }
+
                           return (
                             <Link
                               key={subItem.name}
@@ -508,7 +739,37 @@ export default function Navbar({ activePage = 'home' }: NavbarProps) {
         )}
       </header>
       {/* Spacer to preserve document flow underneath the fixed header */}
-      <div className="h-16 sm:h-20 md:h-[122px] w-full shrink-0 pointer-events-none" aria-hidden="true" />
+      <div
+        className={`w-full shrink-0 pointer-events-none transition-all duration-200 ${
+          topBarData.is_active ? 'h-16 sm:h-20 md:h-[122px]' : 'h-16 sm:h-20'
+        }`}
+        aria-hidden="true"
+      />
+      {brochureFeedback && (
+        <div
+          role={brochureFeedback.type === 'error' ? 'alert' : 'status'}
+          className={`fixed bottom-5 right-5 z-[60] max-w-sm rounded-xl border px-4 py-3 shadow-lg flex items-center gap-2.5 text-xs sm:text-sm font-medium animate-fade-in ${
+            brochureFeedback.type === 'error'
+              ? 'bg-red-50 border-red-200 text-red-800'
+              : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+          }`}
+        >
+          {brochureFeedback.type === 'error' ? (
+            <AlertCircle className="w-4 h-4 shrink-0 text-red-600" />
+          ) : (
+            <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
+          )}
+          <span>{brochureFeedback.message}</span>
+          <button
+            type="button"
+            onClick={() => setBrochureFeedback(null)}
+            aria-label="Close notification"
+            className="ml-1 opacity-70 hover:opacity-100 cursor-pointer shrink-0"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
     </>
   )
 }

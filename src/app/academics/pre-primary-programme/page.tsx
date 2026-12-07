@@ -1,14 +1,12 @@
 import { Metadata } from 'next'
 import ProgrammeDetailPage from '@/views/ProgrammeDetailPage'
-import { getProgrammeBySlug } from '@/data/academicProgrammes'
-
-const programme = getProgrammeBySlug('pre-primary-programme')!
 
 export const metadata: Metadata = {
-  title: `${programme.title} | Academics | JRS International School, Hyderabad`,
-  description: programme.description,
+  title: 'Pre Primary Programme | Academics | JRS International School, Hyderabad',
+  description:
+    'Explore the Pre Primary Programme at JRS International School, Narapally, Hyderabad.',
 }
 
 export default function Page() {
-  return <ProgrammeDetailPage programme={programme} />
+  return <ProgrammeDetailPage slug="pre-primary-programme" />
 }

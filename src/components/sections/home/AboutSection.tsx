@@ -1,12 +1,99 @@
 'use client'
 
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useCallback } from 'react'
 import Link from 'next/link'
 import { Play, X } from 'lucide-react'
 import SchoolImage from '@/components/common/SchoolImage'
+import { getAbout } from '@/services/home.service'
+import { API_BASE_URL } from '@/services/api'
+import type { AboutData } from '@/types/home.types'
 
-export default function AboutSection() {
+interface AboutSectionProps {
+  variant?: 'home' | 'about'
+}
+
+// Helper to resolve absolute or relative image URLs from backend
+function resolveImageUrl(url?: string | null): string {
+  if (!url || typeof url !== 'string') return ''
+  const trimmed = url.trim()
+  if (!trimmed) return ''
+  if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+    return trimmed
+  }
+  const base = (process.env.NEXT_PUBLIC_API_BASE_URL || API_BASE_URL).replace(/\/+$/, '')
+  const clean = trimmed.startsWith('/') ? trimmed : `/${trimmed}`
+  return `${base}${clean}`
+}
+
+// Helper to safely convert YouTube watch/share URLs to autoplay embed URLs
+function getEmbedUrl(url?: string | null): string {
+  if (!url || typeof url !== 'string') return ''
+  const trimmed = url.trim()
+  if (!trimmed) return ''
+  if (trimmed.includes('youtube.com/embed/')) {
+    return trimmed.includes('autoplay') ? trimmed : `${trimmed}${trimmed.includes('?') ? '&' : '?'}autoplay=1&rel=0`
+  }
+  if (trimmed.includes('youtube.com/watch?v=')) {
+    const videoId = trimmed.split('watch?v=')[1]?.split('&')[0]
+    return `https://www.youtube.com/embed/${videoId}?autoplay=1&rel=0`
+  }
+  if (trimmed.includes('youtu.be/')) {
+    const videoId = trimmed.split('youtu.be/')[1]?.split('?')[0]
+    return `https://www.youtube.com/embed/${videoId}?autoplay=1&rel=0`
+  }
+  return trimmed
+}
+
+export default function AboutSection({ variant = 'home' }: AboutSectionProps) {
+  const [about, setAbout] = useState<AboutData | null>(null)
+  const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
   const [isVideoModalOpen, setIsVideoModalOpen] = useState(false)
+
+  const fetchAboutData = useCallback(async (retryCount = 0) => {
+    setIsLoading(true)
+    setError(null)
+    try {
+      const response = await getAbout()
+      const data = response?.data
+      const isActive =
+        data &&
+        (data.is_active === true ||
+          (data.is_active as any) === 1 ||
+          (data.is_active as any) === '1')
+
+      if (isActive && data) {
+        setAbout(data)
+      } else {
+        setAbout(null)
+      }
+    } catch (err) {
+      console.error('Failed to load about content:', err)
+      if (retryCount < 2) {
+        setTimeout(() => fetchAboutData(retryCount + 1), 1500)
+        return
+      }
+      setError('Failed to load About section')
+      setAbout(null)
+    } finally {
+      setIsLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    fetchAboutData(0)
+  }, [fetchAboutData])
+
+  // Refresh AOS after data loads so elements animate properly
+  useEffect(() => {
+    if (about && typeof window !== 'undefined') {
+      import('aos')
+        .then((AOS) => {
+          AOS.default.refresh()
+        })
+        .catch(() => {})
+    }
+  }, [about])
 
   // Handle escape key and body scroll lock for video popup
   useEffect(() => {
@@ -29,42 +116,83 @@ export default function AboutSection() {
     }
   }, [isVideoModalOpen])
 
+  const sectionId = variant === 'about' ? 'our-story' : 'about'
+  const sectionPadding = variant === 'about' ? 'py-[50px]' : 'py-10'
+  const paragraphClass =
+    variant === 'about'
+      ? 'text-[#111] text-[15px] sm:text-[16px] sm:leading-[26px] lg:text-[16px] lg:leading-[26px]'
+      : 'text-[#111] text-[14px] sm:text-[15px] leading-[25px]'
+
+  // Loading skeleton matching the exact composition
+  if (isLoading) {
+    return (
+      <section id={sectionId} className={`${sectionPadding} bg-white overflow-hidden`}>
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
+            <div className="lg:col-span-6 grid grid-cols-12 gap-3 sm:gap-4 animate-pulse">
+              <div className="col-span-6 aspect-[3/4.4] bg-slate-200 rounded-2xl" />
+              <div className="col-span-6 aspect-[3/4.4] bg-slate-200 rounded-2xl" />
+            </div>
+            <div className="lg:col-span-6 space-y-4 lg:pl-4 animate-pulse">
+              <div className="h-4 bg-slate-200 rounded w-28" />
+              <div className="h-9 bg-slate-200 rounded w-4/5" />
+              <div className="space-y-2 pt-2">
+                <div className="h-4 bg-slate-100 rounded w-full" />
+                <div className="h-4 bg-slate-100 rounded w-5/6" />
+                <div className="h-4 bg-slate-100 rounded w-4/5" />
+              </div>
+              <div className="space-y-2 pt-2">
+                <div className="h-4 bg-slate-100 rounded w-full" />
+                <div className="h-4 bg-slate-100 rounded w-3/4" />
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    )
+  }
+
+  // Hide section if error or if not active
+  if (error || !about || !about.is_active) {
+    return null
+  }
+
   return (
-    <section id="about" className="py-10 bg-white overflow-hidden">
+    <section id={sectionId} className={`${sectionPadding} bg-white overflow-hidden`}>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
           
           {/* Left Column: Exact reference composition (Left tall photo, Right photo, Video card below right photo) */}
-          <div className="lg:col-span-6 relative pb-6 sm:pb-8" data-aos="fade-right">
+          <div className="lg:col-span-6 relative pb-6 sm:pb-8">
             <div className="relative grid grid-cols-12 gap-3 sm:gap-4 items-start">
               
               {/* Image 1 (Left - Portrait photo) */}
               <div className="col-span-6">
                 <div className="relative aspect-[3/4.4] w-full overflow-hidden bg-slate-100 shadow-md rounded-2xl">
                   <SchoolImage
-                    src="/images/about-students.jpg"
-                    alt="JRS International School Students"
+                    src={resolveImageUrl(about.image_1_url)}
+                    alt={about.title || 'JRS International School'}
                     className="w-full h-full object-cover object-center"
-                    fallbackText="JRS Students"
+                    fallbackText={about.title || 'JRS Students'}
                     fallbackBg="from-slate-100 via-blue-50 to-slate-200"
                   />
                 </div>
               </div>
 
-              {/* Right Side: Image 2 (Same as 1st image) + Video card below it */}
+              {/* Right Side: Image 2 + Video card below it */}
               <div className="col-span-6">
                 <div className="relative aspect-[3/4.4] w-full overflow-hidden bg-slate-100 shadow-md rounded-2xl">
                   <SchoolImage
-                    src="/images/campus-building.jpg"
-                    alt="JRS International School Campus Building"
+                    src={resolveImageUrl(about.image_2_url)}
+                    alt={about.title || 'JRS International School Campus'}
                     className="w-full h-full object-cover object-center"
-                    fallbackText="JRS Campus"
+                    fallbackText={about.title || 'JRS Campus'}
                     fallbackBg="from-slate-100 via-amber-50 to-slate-200"
                   />
                 </div>
               </div>
 
-              {/* Floating Glassmorphism Video Card with Reduced Black Transparent Overlay */}
+              {/* Floating Glassmorphism Video Card */}
               <div
                 className="col-span-12 sm:col-span-auto sm:absolute sm:bottom-0 sm:right-0 sm:left-[28%] z-20 p-4 sm:p-5 mt-3 sm:mt-0 transition-all duration-300 hover:-translate-y-1 rounded-2xl"
                 style={{
@@ -76,7 +204,7 @@ export default function AboutSection() {
                 }}
               >
                 <p className="text-[13px] sm:text-sm font-bold text-white drop-shadow-sm leading-snug mb-3">
-                  Watch a video about how we work and try for our students
+                  {about.video_title || 'Watch a video about how we work and try for our students'}
                 </p>
 
                 <div className="flex items-center justify-between gap-3 pt-1">
@@ -107,45 +235,64 @@ export default function AboutSection() {
           </div>
 
           {/* Right Column: Standardized typography & theme styling */}
-          <div className="lg:col-span-6 space-y-5 lg:pl-4" data-aos="fade-left">
+          <div className="lg:col-span-6 space-y-5 lg:pl-4">
             <div>
-              {/* Eyebrow: — ABOUT JRS — */}
+              {/* Eyebrow: Tagline */}
               <div className="flex items-center gap-2.5 mb-2.5">
                 <span className="w-8 h-[2px] bg-[#031c3f]" />
                 <span className="text-xs sm:text-[13px] font-bold uppercase tracking-wider text-[#031c3f]">
-                  ABOUT JRS
+                  {about.tagline || 'ABOUT JRS'}
                 </span>
                 <span className="w-8 h-[2px] bg-[#031c3f]" />
               </div>
 
-              {/* Main Heading */}
+              {/* Main Heading: title + title_highlight */}
               <h2
                 style={{ lineHeight: '50px' }}
                 className="text-2xl sm:text-3xl md:text-4xl lg:text-[40px] font-bold text-[#031c3f] tracking-tight leading-[50px] sm:leading-[50px] lg:leading-[50px]"
               >
-                A Legacy of Excellence <span className="text-[#e31e24]">in Education</span>
+                {about.title}{' '}
+                {about.title_highlight && (
+                  <span className="text-[#e31e24]" style={{ lineHeight: 'inherit' }}>
+                    {about.title_highlight}
+                  </span>
+                )}
               </h2>
             </div>
 
             {/* Paragraph 1 */}
-            <p className="text-[#111] text-[14px] sm:text-[15px] leading-[25px]">
-              JRS International School, Uppal, Hyderabad is committed to providing quality education with a perfect blend of academics, values and co-curricular activities. We focus on developing confident, responsible and compassionate individuals who are prepared for a constantly evolving world.
-            </p>
+            {about.description_p1 && (
+              <p className={paragraphClass}>
+                {about.description_p1}
+              </p>
+            )}
 
             {/* Paragraph 2 */}
-            <p className="text-[#111] text-[14px] sm:text-[15px] leading-[25px]">
-              Rooted in rich Indian ethos and empowered by global pedagogical standards, our campus provides modern smart classrooms, advanced robotics and science laboratories, sports coaching, and a holistic environment where every student thrives.
-            </p>
+            {about.description_p2 && (
+              <p className={paragraphClass}>
+                {about.description_p2}
+              </p>
+            )}
 
             {/* Read more Link */}
             <div className="pt-2">
-              <Link
-                href="/about"
-                className="inline-flex items-center gap-2.5 text-sm sm:text-base font-semibold text-[#031c3f] hover:text-[#e31e24] group transition-colors"
-              >
-                <span className="group-hover:translate-x-1 transition-transform">→</span>
-                <span className="underline underline-offset-4 decoration-1 decoration-[#e31e24]">Read more</span>
-              </Link>
+              {variant === 'about' ? (
+                <a
+                  href="#vision-mission"
+                  className="inline-flex items-center gap-2.5 text-sm sm:text-base font-semibold text-[#031c3f] hover:text-[#e31e24] group transition-colors cursor-pointer"
+                >
+                  <span className="group-hover:translate-x-1 transition-transform">→</span>
+                  <span className="underline underline-offset-4 decoration-1 decoration-[#e31e24]">Read more</span>
+                </a>
+              ) : (
+                <Link
+                  href="/about"
+                  className="inline-flex items-center gap-2.5 text-sm sm:text-base font-semibold text-[#031c3f] hover:text-[#e31e24] group transition-colors"
+                >
+                  <span className="group-hover:translate-x-1 transition-transform">→</span>
+                  <span className="underline underline-offset-4 decoration-1 decoration-[#e31e24]">Read more</span>
+                </Link>
+              )}
             </div>
           </div>
 
@@ -153,7 +300,7 @@ export default function AboutSection() {
       </div>
 
       {/* Video Modal Popup */}
-      {isVideoModalOpen && (
+      {isVideoModalOpen && about.video_url && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 md:p-10 bg-black/85 backdrop-blur-md animate-fade-in"
           onClick={() => setIsVideoModalOpen(false)}
@@ -170,7 +317,7 @@ export default function AboutSection() {
               <div className="flex items-center gap-2.5">
                 <span className="w-2.5 h-2.5 rounded-full bg-[#e31e24] animate-pulse" />
                 <h3 className="text-sm sm:text-base font-bold tracking-tight">
-                  JRS International School — Campus Virtual Tour
+                  {about.video_title || 'JRS International School — Campus Virtual Tour'}
                 </h3>
               </div>
               <button
@@ -186,8 +333,8 @@ export default function AboutSection() {
             {/* Video Container */}
             <div className="relative w-full aspect-video bg-black">
               <iframe
-                src="https://www.youtube.com/embed/LBvByB-S0O4?autoplay=1&rel=0&modestbranding=1"
-                title="JRS International School Virtual Tour"
+                src={getEmbedUrl(about.video_url)}
+                title={about.video_title || 'JRS International School Virtual Tour'}
                 className="absolute inset-0 w-full h-full border-0"
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                 allowFullScreen

@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useCallback, useMemo } from 'react'
 import AOS from 'aos'
 import Link from 'next/link'
 import {
@@ -11,476 +11,66 @@ import {
   ChevronDown,
   Compass,
   ArrowRight,
+  Image as ImageIcon,
+  AlertCircle,
 } from 'lucide-react'
 import Navbar from '@/components/layout/Navbar'
 import PageHero from '@/components/common/PageHero'
 import Footer from '@/components/layout/Footer'
+import { getPhotoGallery } from '@/services/home.service'
+import { API_BASE_URL } from '@/services/api'
+import { resolveBackendImageUrl } from '@/lib/utils'
+import type { PhotoGalleryItem } from '@/types/home.types'
 
-// Types
-interface PhotoItem {
-  id: string
-  title: string
-  category: 'Celebrations' | 'Activities' | 'Sports' | 'Campus' | 'All'
-  image: string
+function getGalleryImageSrc(item: PhotoGalleryItem): string {
+  const directUrl = item.image_url?.trim()
+  if (directUrl) {
+    return resolveBackendImageUrl(directUrl, API_BASE_URL, '')
+  }
+  return resolveBackendImageUrl(item.image_path, API_BASE_URL, '')
 }
 
-// Complete Unified Photo Gallery Dataset (All dates stripped)
-const ALL_GALLERY_IMAGES: PhotoItem[] = [
-  // Signature Campus Views & Infrastructure
-  {
-    id: 'campus-building-front',
-    title: 'Main Academic Campus - Architectural Elevation & Entrance Portico',
-    category: 'Campus',
-    image: '/images/campus/main-building-front.jpg',
-  },
-  {
-    id: 'campus-panoramic-view',
-    title: 'Expansive Campus Panorama & Running Track',
-    category: 'Campus',
-    image: '/images/campus/campus-panoramic-view.jpg',
-  },
-  {
-    id: 'campus-sports-court',
-    title: 'Multi-Sport Court - Basketball & Volleyball Arena with Campus View',
-    category: 'Sports',
-    image: '/images/campus/sports-court.jpg',
-  },
-  {
-    id: 'campus-athletic-track',
-    title: 'Athletics & Sports - Synthetic Running Track & Training Drills',
-    category: 'Sports',
-    image: '/images/campus/athletic-running-track.jpg',
-  },
-  {
-    id: 'campus-kids-playground',
-    title: 'Primary & Kindergarten Fun Station - Safe Outdoor Play Area',
-    category: 'Campus',
-    image: '/images/campus/kids-playground.jpg',
-  },
-  {
-    id: 'campus-library-reading',
-    title: 'Central Library - Knowledge Resource Center & Reading Hall',
-    category: 'Activities',
-    image: '/images/campus/library-reading.jpg',
-  },
-  {
-    id: 'student-innovation-lab',
-    title: 'STEM & Design Thinking Innovation Lab',
-    category: 'Activities',
-    image: '/images/campus/student-innovation-lab.jpg',
-  },
+function GalleryCardImage({
+  src,
+  alt,
+  className = '',
+}: {
+  src: string
+  alt: string
+  className?: string
+}) {
+  const [hasError, setHasError] = useState(false)
 
-  // Campus & Infrastructure
-  {
-    id: 'amphi-1',
-    title: 'Amphitheatre - Aerial View with Running Track & Sports Ground',
-    category: 'Campus',
-    image: '/images/amphitheatre/1.jpg',
-  },
-  {
-    id: 'campus-1',
-    title: 'Main Campus Building - State-of-the-Art Academic Block',
-    category: 'Campus',
-    image: '/images/campus/main-building.png',
-  },
-  {
-    id: 'classroom-1',
-    title: 'Modern Smart Classroom with Interactive Digital Learning',
-    category: 'Campus',
-    image: '/images/classrooms/1.png',
-  },
-  {
-    id: 'amphi-2',
-    title: 'Amphitheatre - Open-Air Tiered Seating under Heritage Tree',
-    category: 'Campus',
-    image: '/images/amphitheatre/2.jpg',
-  },
-  {
-    id: 'campus-2',
-    title: 'Main Entrance & Grand Administrative Portico',
-    category: 'Campus',
-    image: '/images/campus/entrance-1.png',
-  },
-  {
-    id: 'classroom-2',
-    title: 'Ergonomic Student Workspaces & Activity Tables',
-    category: 'Campus',
-    image: '/images/classrooms/2.png',
-  },
+  if (!src || hasError) {
+    return (
+      <div className="w-full h-full flex flex-col items-center justify-center p-4 bg-slate-100 text-slate-400 text-center select-none">
+        <ImageIcon className="w-8 h-8 mb-1.5 text-slate-300" />
+        <span className="text-xs font-medium text-slate-500 line-clamp-2 max-w-[85%]">
+          {alt || 'Gallery Photo'}
+        </span>
+      </div>
+    )
+  }
 
-  // Annual Day & Cultural Celebrations
-  {
-    id: 'feb17-1',
-    title: 'Annual Day Celebrations - Student Guard of Honour',
-    category: 'Celebrations',
-    image: '/images/feb%2017/1.webp',
-  },
-  {
-    id: 'feb11-1',
-    title: 'Annual Day Celebrations - Stage LED Cultural Showcase',
-    category: 'Celebrations',
-    image: '/images/feb%2011/1.webp',
-  },
-  {
-    id: 'feb17-3',
-    title: 'Annual Day Celebrations - UTSAHA Grand Stage Production',
-    category: 'Celebrations',
-    image: '/images/feb%2017/3.webp',
-  },
-  {
-    id: 'feb11-2',
-    title: 'Annual Day Celebrations - Shimmer & Shades Performing Arts',
-    category: 'Celebrations',
-    image: '/images/feb%2011/2.webp',
-  },
-  {
-    id: 'feb17-4',
-    title: 'Annual Day Celebrations - Primary Students Stage Dance',
-    category: 'Celebrations',
-    image: '/images/feb%2017/4.webp',
-  },
-  {
-    id: 'feb11-3',
-    title: 'Annual Day Celebrations - Special Guest & Dignitaries Tribute',
-    category: 'Celebrations',
-    image: '/images/feb%2011/3.webp',
-  },
-  {
-    id: 'feb17-5',
-    title: 'Annual Day Celebrations - Cultural Dance Ensemble',
-    category: 'Celebrations',
-    image: '/images/feb%2017/5.webp',
-  },
-  {
-    id: 'feb11-4',
-    title: 'Annual Day Celebrations - Cultural Stage Drama & Theatre',
-    category: 'Celebrations',
-    image: '/images/feb%2011/4.webp',
-  },
-  {
-    id: 'feb17-6',
-    title: 'Annual Day Celebrations - Patriotic Army Drama Presentation',
-    category: 'Celebrations',
-    image: '/images/feb%2017/6.webp',
-  },
-
-  // Science & Hands-On Activities
-  {
-    id: 'sci-1',
-    title: 'Science Experiment - High-Precision Microscope Lab Observation',
-    category: 'Activities',
-    image: '/images/science-activities/1.jpg',
-  },
-  {
-    id: 'sci-2',
-    title: 'Martial Arts Training - Discipline & Karate Techniques',
-    category: 'Sports',
-    image: '/images/science-activities/2.png',
-  },
-  {
-    id: 'sci-3',
-    title: 'Chemistry Laboratory - Interactive Chemical Reactions & Analysis',
-    category: 'Activities',
-    image: '/images/science-activities/3.jpg',
-  },
-  {
-    id: 'sci-4',
-    title: 'Performing Arts - Classical Cultural Dance Choreography',
-    category: 'Celebrations',
-    image: '/images/science-activities/4.jpg',
-  },
-  {
-    id: 'sci-5',
-    title: 'Sports & Athletics - Professional Outdoor Roller Skating Session',
-    category: 'Sports',
-    image: '/images/science-activities/5.png',
-  },
-  {
-    id: 'sci-6',
-    title: 'Student Leadership - JRS Student Council in Official Blazers',
-    category: 'Activities',
-    image: '/images/science-activities/6.png',
-  },
-  {
-    id: 'sci-7',
-    title: 'Martial Arts - Outdoor Flexibility Drills & Kata Focus',
-    category: 'Sports',
-    image: '/images/science-activities/7.png',
-  },
-  {
-    id: 'sci-8',
-    title: 'Classroom Academics - Focus, Inquiry & Collaborative Learning',
-    category: 'Activities',
-    image: '/images/science-activities/8.png',
-  },
-  {
-    id: 'sci-9',
-    title: 'School Central Library - Reading Hour & Knowledge Exploration',
-    category: 'Activities',
-    image: '/images/science-activities/9.jpg',
-  },
-  {
-    id: 'sci-10',
-    title: 'Student Excellence - Confident Academic Achievers',
-    category: 'Activities',
-    image: '/images/science-activities/10.jpg',
-  },
-
-  // Republic Day Celebrations
-  {
-    id: 'rep-1',
-    title: 'Republic Day Celebrations - Ceremonial Assembly & March Past',
-    category: 'Celebrations',
-    image: '/images/republicday/1.webp',
-  },
-  {
-    id: 'rep-2',
-    title: 'Republic Day Celebrations - Tricolor Tribute & Floral Honors',
-    category: 'Celebrations',
-    image: '/images/republicday/2.webp',
-  },
-  {
-    id: 'rep-3',
-    title: 'Republic Day Celebrations - Patriotic Songs & Student Choirs',
-    category: 'Celebrations',
-    image: '/images/republicday/3.webp',
-  },
-  {
-    id: 'rep-4',
-    title: 'Republic Day Celebrations - Freedom Fighter Tribute Tableau',
-    category: 'Celebrations',
-    image: '/images/republicday/4.webp',
-  },
-  {
-    id: 'rep-5',
-    title: 'Republic Day Celebrations - National Pride Cultural Display',
-    category: 'Celebrations',
-    image: '/images/republicday/5.webp',
-  },
-  {
-    id: 'rep-6',
-    title: 'Republic Day Celebrations - Student March Past & Salutation',
-    category: 'Celebrations',
-    image: '/images/republicday/6.webp',
-  },
-  {
-    id: 'rep-7',
-    title: 'Republic Day Celebrations - Flag Hoisting by School Leadership',
-    category: 'Celebrations',
-    image: '/images/republicday/7.webp',
-  },
-  {
-    id: 'rep-8',
-    title: 'Republic Day Celebrations - Student Drill Performance',
-    category: 'Celebrations',
-    image: '/images/republicday/8.webp',
-  },
-  {
-    id: 'rep-9',
-    title: 'Republic Day Celebrations - Synchronized Marching Contingents',
-    category: 'Celebrations',
-    image: '/images/republicday/9.webp',
-  },
-  {
-    id: 'rep-10',
-    title: 'Republic Day Celebrations - National Anthem & Salute',
-    category: 'Celebrations',
-    image: '/images/republicday/10.webp',
-  },
-
-  // Additional Campus & Stage Highlights
-  {
-    id: 'feb11-5',
-    title: 'Annual Day Celebrations - Dynamic Fusion Dance Troupe',
-    category: 'Celebrations',
-    image: '/images/feb%2011/5.webp',
-  },
-  {
-    id: 'feb11-7',
-    title: 'Annual Day Celebrations - Thematic Cultural Choreography',
-    category: 'Celebrations',
-    image: '/images/feb%2011/7.webp',
-  },
-  {
-    id: 'feb11-8',
-    title: 'Annual Day Celebrations - Traditional Classical Ensemble',
-    category: 'Celebrations',
-    image: '/images/feb%2011/8.webp',
-  },
-  {
-    id: 'feb11-9',
-    title: 'Annual Day Celebrations - Rhythm & Beats Group Performance',
-    category: 'Celebrations',
-    image: '/images/feb%2011/9.webp',
-  },
-  {
-    id: 'feb11-10',
-    title: 'Annual Day Celebrations - Vibrant Costumes on Stage',
-    category: 'Celebrations',
-    image: '/images/feb%2011/10.webp',
-  },
-  {
-    id: 'feb11-11',
-    title: 'Annual Day Celebrations - Festive Folk Dance Extravaganza',
-    category: 'Celebrations',
-    image: '/images/feb%2011/11.webp',
-  },
-  {
-    id: 'feb11-12',
-    title: 'Annual Day Celebrations - Senior Students Spotlight Performance',
-    category: 'Celebrations',
-    image: '/images/feb%2011/12.webp',
-  },
-  {
-    id: 'feb11-13',
-    title: 'Annual Day Celebrations - Grand Finale Musical Showcase',
-    category: 'Celebrations',
-    image: '/images/feb%2011/13.webp',
-  },
-  {
-    id: 'feb11-14',
-    title: 'Annual Day Celebrations - Expressive Stage Performance',
-    category: 'Celebrations',
-    image: '/images/feb%2011/14.webp',
-  },
-  {
-    id: 'feb11-15',
-    title: 'Annual Day Celebrations - Youth Performing Arts Talents',
-    category: 'Celebrations',
-    image: '/images/feb%2011/15.webp',
-  },
-  {
-    id: 'feb11-16',
-    title: 'Annual Day Celebrations - Vibrant Lighting & Stage Art',
-    category: 'Celebrations',
-    image: '/images/feb%2011/16.webp',
-  },
-  {
-    id: 'feb11-17',
-    title: 'Annual Day Celebrations - Cheering Audience & Memorable Moments',
-    category: 'Celebrations',
-    image: '/images/feb%2011/17.webp',
-  },
-  {
-    id: 'feb11-18',
-    title: 'Annual Day Celebrations - Meritorious Student Felicitation',
-    category: 'Celebrations',
-    image: '/images/feb%2011/18.webp',
-  },
-  {
-    id: 'feb17-2',
-    title: 'Annual Day Celebrations - Chief Guests & Dignitaries Felicitation',
-    category: 'Celebrations',
-    image: '/images/feb%2017/2.webp',
-  },
-  {
-    id: 'feb17-7',
-    title: 'Annual Day Celebrations - Sparkle Dance Ensemble',
-    category: 'Celebrations',
-    image: '/images/feb%2017/7.webp',
-  },
-  {
-    id: 'feb17-8',
-    title: 'Annual Day Celebrations - Open-Air Arena Assembly Venue',
-    category: 'Campus',
-    image: '/images/feb%2017/8.webp',
-  },
-  {
-    id: 'amphi-3',
-    title: 'Amphitheatre - Stone Tier Architecture & Shaded Greenery',
-    category: 'Campus',
-    image: '/images/amphitheatre/3.png',
-  },
-  {
-    id: 'classroom-3',
-    title: 'Digital Classrooms - Modern Interactive Audio-Visual Smart Boards',
-    category: 'Campus',
-    image: '/images/classrooms/3.png',
-  },
-  {
-    id: 'classroom-4',
-    title: 'Well-Ventilated Classrooms with Natural Light and Comfort',
-    category: 'Campus',
-    image: '/images/classrooms/4.png',
-  },
-  {
-    id: 'campus-3',
-    title: 'Campus Front Entrance with Green Landscaped Walkways',
-    category: 'Campus',
-    image: '/images/campus/entrance-2.png',
-  },
-  {
-    id: 'rep-11',
-    title: 'Republic Day Celebrations - Ceremonial Student Parade Drill',
-    category: 'Celebrations',
-    image: '/images/republicday/11.webp',
-  },
-  {
-    id: 'rep-12',
-    title: 'Republic Day Celebrations - Cultural Tableau on Heritage',
-    category: 'Celebrations',
-    image: '/images/republicday/12.webp',
-  },
-  {
-    id: 'rep-13',
-    title: 'Republic Day Celebrations - Inspirational Leadership Speeches',
-    category: 'Celebrations',
-    image: '/images/republicday/13.webp',
-  },
-  {
-    id: 'rep-14',
-    title: 'Republic Day Celebrations - Student Choir Musical Presentation',
-    category: 'Celebrations',
-    image: '/images/republicday/14.webp',
-  },
-  {
-    id: 'rep-15',
-    title: 'Republic Day Celebrations - Flag Salutation with Teachers & Staff',
-    category: 'Celebrations',
-    image: '/images/republicday/15.webp',
-  },
-  {
-    id: 'rep-16',
-    title: 'Republic Day Celebrations - Student Leaders March Past',
-    category: 'Celebrations',
-    image: '/images/republicday/16.webp',
-  },
-  {
-    id: 'rep-17',
-    title: 'Republic Day Celebrations - Youth Parade Ceremony',
-    category: 'Celebrations',
-    image: '/images/republicday/17.webp',
-  },
-  {
-    id: 'rep-18',
-    title: 'Republic Day Celebrations - Patriotic Song Choreography',
-    category: 'Celebrations',
-    image: '/images/republicday/18.webp',
-  },
-  {
-    id: 'rep-19',
-    title: 'Republic Day Celebrations - School Band & Percussion Ensemble',
-    category: 'Celebrations',
-    image: '/images/republicday/19.webp',
-  },
-  {
-    id: 'rep-20',
-    title: 'Republic Day Celebrations - Students Holding National Flags',
-    category: 'Celebrations',
-    image: '/images/republicday/20.webp',
-  },
-  {
-    id: 'rep-21',
-    title: 'Republic Day Celebrations - Grand Finale Assembly',
-    category: 'Celebrations',
-    image: '/images/republicday/21.webp',
-  },
-]
+  return (
+    <img
+      src={src}
+      alt={alt}
+      loading="lazy"
+      className={className}
+      onError={() => setHasError(true)}
+    />
+  )
+}
 
 export default function GalleryPage() {
+  const [galleryItems, setGalleryItems] = useState<PhotoGalleryItem[]>([])
+  const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
   const [visibleCount, setVisibleCount] = useState<number>(15)
   const [activeLightboxIndex, setActiveLightboxIndex] = useState<number | null>(null)
-  const [lightboxItems, setLightboxItems] = useState<PhotoItem[]>([])
+  const [lightboxItems, setLightboxItems] = useState<PhotoGalleryItem[]>([])
   const [isClosing, setIsClosing] = useState(false)
   const [originStyle, setOriginStyle] = useState<{ x: number; y: number; scale: number } | null>(null)
 
@@ -493,11 +83,42 @@ export default function GalleryPage() {
     })
   }, [])
 
+  const fetchGalleryData = useCallback(async () => {
+    setIsLoading(true)
+    setError(null)
+    try {
+      const data = await getPhotoGallery()
+      setGalleryItems(Array.isArray(data) ? data : [])
+    } catch (err) {
+      console.warn('Failed to load photo gallery:', err)
+      setError('Unable to load gallery photos at this time.')
+    } finally {
+      setIsLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    fetchGalleryData()
+  }, [fetchGalleryData])
+
+  // Sort dynamically by sort_order ascending and keep items with a valid URL/path
+  const sortedGalleryImages = useMemo(() => {
+    return [...galleryItems]
+      .filter((item) => Boolean(getGalleryImageSrc(item)))
+      .sort((a, b) => (a.sort_order ?? a.id ?? 0) - (b.sort_order ?? b.id ?? 0))
+  }, [galleryItems])
+
+  useEffect(() => {
+    if (sortedGalleryImages.length > 0) {
+      AOS.refresh()
+    }
+  }, [sortedGalleryImages])
+
   // Visible subset for masonry layout
-  const visibleImages = ALL_GALLERY_IMAGES.slice(0, visibleCount)
+  const visibleImages = sortedGalleryImages.slice(0, visibleCount)
 
   const handleViewMore = () => {
-    setVisibleCount((prev) => Math.min(prev + 15, ALL_GALLERY_IMAGES.length))
+    setVisibleCount((prev) => Math.min(prev + 15, sortedGalleryImages.length))
   }
 
   const closeLightbox = () => {
@@ -532,7 +153,7 @@ export default function GalleryPage() {
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [activeLightboxIndex, lightboxItems])
 
-  const openLightbox = (items: PhotoItem[], index: number, e?: React.MouseEvent) => {
+  const openLightbox = (items: PhotoGalleryItem[], index: number, e?: React.MouseEvent) => {
     if (e && e.currentTarget) {
       const rect = (e.currentTarget as HTMLElement).getBoundingClientRect()
       const centerX = rect.left + rect.width / 2
@@ -573,7 +194,7 @@ export default function GalleryPage() {
         {/* 3. Unified Masonry Gallery Section */}
         <section id="gallery-grid" className="py-12 sm:py-16 md:py-20 bg-white scroll-mt-20">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            {/* Centered Section Header (No dates) */}
+            {/* Centered Section Header */}
             <div className="text-center max-w-3xl mx-auto mb-10 sm:mb-14" data-aos="fade-up">
               <div className="flex items-center justify-center gap-2.5 mb-2.5">
                 <span className="w-8 h-[2px] bg-[#031c3f]" />
@@ -608,74 +229,127 @@ export default function GalleryPage() {
               </div>
             </div>
 
-            {/* Masonry Style Gallery Grid */}
-            <div className="columns-1 sm:columns-2 lg:columns-3 gap-5 sm:gap-6 [column-fill:_balance]">
-              {visibleImages.map((item, index) => {
-                const aspectRatios = [
-                  'aspect-[4/5]',
-                  'aspect-[1/1]',
-                  'aspect-[4/5]',
-                  'aspect-[1/1]',
-                  'aspect-[4/5]',
-                  'aspect-[4/3]',
-                  'aspect-[1/1]',
-                  'aspect-[4/5]',
-                  'aspect-[4/3]',
-                ]
-                const aspectClass = aspectRatios[index % aspectRatios.length]
-
-                return (
-                  <div
-                    key={item.id}
-                    data-aos="fade-up"
-                    data-aos-delay={(index % 3) * 60}
-                    onClick={(e) => openLightbox(ALL_GALLERY_IMAGES, index, e)}
-                    className={`break-inside-avoid mb-5 sm:mb-6 group relative overflow-hidden cursor-pointer bg-slate-100 rounded-2xl border border-slate-200/90 shadow-none hover:shadow-none hover:-translate-y-1 transition-all duration-300 block w-full ${aspectClass}`}
-                  >
-                    <img
-                      src={item.image}
-                      alt={item.title}
-                      loading="lazy"
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out block"
-                      onError={(e) => {
-                        const target = e.currentTarget
-                        target.src = '/images/campus-building.jpg'
-                      }}
+            {/* Loading State */}
+            {isLoading && (
+              <div
+                className="columns-1 sm:columns-2 lg:columns-3 gap-5 sm:gap-6 [column-fill:_balance] animate-pulse"
+                aria-busy="true"
+                aria-label="Loading photo gallery"
+              >
+                {['aspect-[4/5]', 'aspect-[1/1]', 'aspect-[4/3]', 'aspect-[1/1]', 'aspect-[4/5]', 'aspect-[4/3]'].map(
+                  (aspectClass, idx) => (
+                    <div
+                      key={idx}
+                      className={`break-inside-avoid mb-5 sm:mb-6 bg-slate-200 rounded-2xl border border-slate-200/90 block w-full ${aspectClass}`}
                     />
+                  )
+                )}
+              </div>
+            )}
 
-                    {/* Gradient Overlay with Title & Zoom Icon */}
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent sm:opacity-0 sm:group-hover:opacity-100 transition-opacity duration-300 flex flex-col justify-between p-4 sm:p-5 pointer-events-none">
-                      <div className="flex justify-end">
-                        <div className="w-9 h-9 rounded-full bg-white/20 backdrop-blur-md text-white flex items-center justify-center transform scale-75 group-hover:scale-100 transition-transform duration-300">
-                          <ZoomIn className="w-4 h-4 text-white stroke-[2.2]" />
-                        </div>
-                      </div>
-                      <div>
-                        <p className="text-white text-xs sm:text-[13.5px] font-semibold tracking-wide leading-snug line-clamp-2">
-                          {item.title}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
-
-            {/* Center "View More" Button at bottom */}
-            {visibleCount < ALL_GALLERY_IMAGES.length && (
-              <div className="flex flex-col items-center justify-center mt-10 sm:mt-14" data-aos="fade-up">
+            {/* Error State */}
+            {!isLoading && error && (
+              <div
+                className="max-w-lg mx-auto text-center py-10 px-6 rounded-2xl bg-red-50/70 border border-red-100"
+                role="alert"
+              >
+                <div className="w-11 h-11 rounded-full bg-red-100 text-red-600 flex items-center justify-center mx-auto mb-3">
+                  <AlertCircle className="w-5 h-5" />
+                </div>
+                <p className="text-sm font-medium text-red-700 mb-4">{error}</p>
                 <button
                   type="button"
-                  onClick={handleViewMore}
-                  className="inline-flex items-center justify-center gap-2.5 px-8 sm:px-10 py-3 sm:py-3.5 rounded-full text-xs sm:text-sm font-bold uppercase tracking-wider text-white bg-[#e31e24] hover:bg-[#c9181e] transition-all duration-300 active:scale-95 cursor-pointer shadow-lg hover:shadow-red-500/25"
+                  onClick={fetchGalleryData}
+                  className="inline-flex items-center gap-2 px-5 py-2 text-xs font-bold text-white bg-[#e31e24] hover:bg-[#c9181e] rounded-full transition-colors cursor-pointer shadow-sm"
                 >
-                  <span>View More Images</span>
-                  <ChevronDown className="w-4 h-4 animate-bounce" />
+                  Try Again
                 </button>
-                <span className="text-xs text-slate-500 mt-2.5 font-medium">
-                  Showing {visibleImages.length} of {ALL_GALLERY_IMAGES.length} images
-                </span>
               </div>
+            )}
+
+            {/* Empty State */}
+            {!isLoading && !error && sortedGalleryImages.length === 0 && (
+              <div className="max-w-lg mx-auto text-center py-12 px-6 rounded-2xl bg-slate-50 border border-slate-200/80">
+                <div className="w-12 h-12 rounded-full bg-blue-50 text-[#031c3f] flex items-center justify-center mx-auto mb-3">
+                  <ImageIcon className="w-6 h-6" />
+                </div>
+                <p className="text-sm font-medium text-slate-600">
+                  No gallery photos available at this time.
+                </p>
+              </div>
+            )}
+
+            {/* Masonry Style Gallery Grid */}
+            {!isLoading && !error && sortedGalleryImages.length > 0 && (
+              <>
+                <div className="columns-1 sm:columns-2 lg:columns-3 gap-5 sm:gap-6 [column-fill:_balance]">
+                  {visibleImages.map((item, index) => {
+                    const aspectRatios = [
+                      'aspect-[4/5]',
+                      'aspect-[1/1]',
+                      'aspect-[4/5]',
+                      'aspect-[1/1]',
+                      'aspect-[4/5]',
+                      'aspect-[4/3]',
+                      'aspect-[1/1]',
+                      'aspect-[4/5]',
+                      'aspect-[4/3]',
+                    ]
+                    const aspectClass = aspectRatios[index % aspectRatios.length]
+                    const imgSrc = getGalleryImageSrc(item)
+                    const captionText = item.caption?.trim() || ''
+
+                    return (
+                      <div
+                        key={item.id}
+                        data-aos="fade-up"
+                        data-aos-delay={(index % 3) * 60}
+                        onClick={(e) => openLightbox(sortedGalleryImages, index, e)}
+                        className={`break-inside-avoid mb-5 sm:mb-6 group relative overflow-hidden cursor-pointer bg-slate-100 rounded-2xl border border-slate-200/90 shadow-none hover:shadow-none hover:-translate-y-1 transition-all duration-300 block w-full ${aspectClass}`}
+                      >
+                        <GalleryCardImage
+                          src={imgSrc}
+                          alt={captionText || 'JRS International School Gallery Photo'}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out block"
+                        />
+
+                        {/* Gradient Overlay with Caption & Zoom Icon */}
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent sm:opacity-0 sm:group-hover:opacity-100 transition-opacity duration-300 flex flex-col justify-between p-4 sm:p-5 pointer-events-none">
+                          <div className="flex justify-end">
+                            <div className="w-9 h-9 rounded-full bg-white/20 backdrop-blur-md text-white flex items-center justify-center transform scale-75 group-hover:scale-100 transition-transform duration-300">
+                              <ZoomIn className="w-4 h-4 text-white stroke-[2.2]" />
+                            </div>
+                          </div>
+                          {captionText && (
+                            <div>
+                              <p className="text-white text-xs sm:text-[13.5px] font-semibold tracking-wide leading-snug line-clamp-2">
+                                {captionText}
+                              </p>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+
+                {/* Center "View More" Button at bottom */}
+                {visibleCount < sortedGalleryImages.length && (
+                  <div className="flex flex-col items-center justify-center mt-10 sm:mt-14" data-aos="fade-up">
+                    <button
+                      type="button"
+                      onClick={handleViewMore}
+                      className="inline-flex items-center justify-center gap-2.5 px-8 sm:px-10 py-3 sm:py-3.5 rounded-full text-xs sm:text-sm font-bold uppercase tracking-wider text-white bg-[#e31e24] hover:bg-[#c9181e] transition-all duration-300 active:scale-95 cursor-pointer shadow-lg hover:shadow-red-500/25"
+                    >
+                      <span>View More Images</span>
+                      <ChevronDown className="w-4 h-4 animate-bounce" />
+                    </button>
+                    <span className="text-xs text-slate-500 mt-2.5 font-medium">
+                      Showing {visibleImages.length} of {sortedGalleryImages.length} images
+                    </span>
+                  </div>
+                )}
+              </>
             )}
           </div>
         </section>
@@ -701,36 +375,40 @@ export default function GalleryPage() {
           </button>
 
           {/* Previous Arrow */}
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation()
-              setOriginStyle(null)
-              setActiveLightboxIndex((prev) =>
-                prev !== null ? (prev - 1 + lightboxItems.length) % lightboxItems.length : 0
-              )
-            }}
-            className="absolute left-2 sm:left-6 z-50 w-9 h-9 sm:w-11 sm:h-11 rounded-full bg-white/20 hover:bg-[#e31e24] text-white flex items-center justify-center transition-all cursor-pointer backdrop-blur-md border border-white/30"
-            aria-label="Previous Image"
-          >
-            <ChevronLeft className="w-5 h-5 sm:w-6 sm:h-6" />
-          </button>
+          {lightboxItems.length > 1 && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation()
+                setOriginStyle(null)
+                setActiveLightboxIndex((prev) =>
+                  prev !== null ? (prev - 1 + lightboxItems.length) % lightboxItems.length : 0
+                )
+              }}
+              className="absolute left-2 sm:left-6 z-50 w-9 h-9 sm:w-11 sm:h-11 rounded-full bg-white/20 hover:bg-[#e31e24] text-white flex items-center justify-center transition-all cursor-pointer backdrop-blur-md border border-white/30"
+              aria-label="Previous Image"
+            >
+              <ChevronLeft className="w-5 h-5 sm:w-6 sm:h-6" />
+            </button>
+          )}
 
           {/* Next Arrow */}
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation()
-              setOriginStyle(null)
-              setActiveLightboxIndex((prev) =>
-                prev !== null ? (prev + 1) % lightboxItems.length : 0
-              )
-            }}
-            className="absolute right-2 sm:right-6 z-50 w-9 h-9 sm:w-11 sm:h-11 rounded-full bg-white/20 hover:bg-[#e31e24] text-white flex items-center justify-center transition-all cursor-pointer backdrop-blur-md border border-white/30"
-            aria-label="Next Image"
-          >
-            <ChevronRight className="w-5 h-5 sm:w-6 sm:h-6" />
-          </button>
+          {lightboxItems.length > 1 && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation()
+                setOriginStyle(null)
+                setActiveLightboxIndex((prev) =>
+                  prev !== null ? (prev + 1) % lightboxItems.length : 0
+                )
+              }}
+              className="absolute right-2 sm:right-6 z-50 w-9 h-9 sm:w-11 sm:h-11 rounded-full bg-white/20 hover:bg-[#e31e24] text-white flex items-center justify-center transition-all cursor-pointer backdrop-blur-md border border-white/30"
+              aria-label="Next Image"
+            >
+              <ChevronRight className="w-5 h-5 sm:w-6 sm:h-6" />
+            </button>
+          )}
 
           {/* Center Image Container */}
           <div
@@ -750,14 +428,16 @@ export default function GalleryPage() {
                 } as React.CSSProperties
               }
             >
-              <img
-                src={lightboxItems[activeLightboxIndex].image}
-                alt={lightboxItems[activeLightboxIndex].title}
+              <GalleryCardImage
+                src={getGalleryImageSrc(lightboxItems[activeLightboxIndex])}
+                alt={lightboxItems[activeLightboxIndex].caption || 'Gallery Photo'}
                 className="max-h-[82vh] max-w-full w-auto h-auto object-contain rounded-2xl shadow-none ring-1 ring-white/15 transition-all duration-200"
               />
-              {/* Title / Counter bar without dates */}
+              {/* Caption / Counter bar */}
               <div className="mt-3 flex items-center justify-between w-full max-w-2xl px-4 py-2.5 rounded-xl bg-white/15 backdrop-blur-md text-white text-xs sm:text-sm font-semibold border border-white/20">
-                <span className="truncate">{lightboxItems[activeLightboxIndex].title}</span>
+                <span className="truncate">
+                  {lightboxItems[activeLightboxIndex].caption || 'Gallery Photo'}
+                </span>
                 <span className="shrink-0 text-amber-400 font-bold ml-4">
                   {activeLightboxIndex + 1} / {lightboxItems.length}
                 </span>

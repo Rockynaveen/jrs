@@ -1,1 +1,104 @@
 export { cn } from '../utils/cn'
+
+const DEFAULT_BACKEND_URL = 'https://api.jrsinternationalschooluppal.com'
+
+export function resolveBackendImageUrl(
+  imagePath?: string | null,
+  baseUrl: string = DEFAULT_BACKEND_URL,
+  fallback: string = '/images/campus-building.jpg'
+): string {
+  if (!imagePath || typeof imagePath !== 'string') return fallback
+  const trimmed = imagePath.trim()
+  if (!trimmed) return fallback
+  if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+    return trimmed
+  }
+  const cleanBase = (process.env.NEXT_PUBLIC_API_BASE_URL || baseUrl).replace(/\/+$/, '')
+  const cleanPath = trimmed.startsWith('/') ? trimmed : `/${trimmed}`
+  return `${cleanBase}${cleanPath}`
+}
+
+export function slugifyText(value?: string | null): string {
+  if (!value || typeof value !== 'string') return ''
+  return value
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/(^-|-$)/g, '')
+}
+
+export function parseStringList(value?: string[] | string | null): string[] {
+  if (!value) return []
+  if (Array.isArray(value)) {
+    return value.map((item) => String(item).trim()).filter(Boolean)
+  }
+  if (typeof value === 'string') {
+    const trimmed = value.trim()
+    if (!trimmed) return []
+    try {
+      const parsed = JSON.parse(trimmed)
+      if (Array.isArray(parsed)) {
+        return parsed.map((item) => String(item).trim()).filter(Boolean)
+      }
+    } catch {
+      return trimmed
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter(Boolean)
+    }
+  }
+  return []
+}
+
+export function getFacilitySlug(title?: string | null): string {
+  const lower = (title || '').toLowerCase()
+  if (lower.includes('classroom')) return 'smart-classrooms'
+  if (lower.includes('science') || lower.includes('computer') || lower.includes('lab')) {
+    return 'science-computer-labs'
+  }
+  if (lower.includes('cogno')) return 'cognospace'
+  if (lower.includes('library')) return 'library'
+  if (lower.includes('sport') || lower.includes('athletic') || lower.includes('playground')) {
+    return 'sports-facilities'
+  }
+  if (lower.includes('transport') || lower.includes('bus')) return 'transport'
+  return slugifyText(title) || 'detail'
+}
+
+export function getFacilityHref(facility: { id: number; title?: string | null }): string {
+  const slug = getFacilitySlug(facility.title)
+  return `/facilities/${slug}?id=${facility.id}`
+}
+
+export function resolveAdmissionBrochureUrl(
+  brochure?: {
+    is_active?: boolean
+    brochure_link?: string | null
+    pdf_path?: string | null
+  } | null,
+  baseUrl: string = DEFAULT_BACKEND_URL
+): string {
+  if (!brochure || !brochure.is_active) return ''
+  const rawUrl = brochure.brochure_link?.trim() || brochure.pdf_path?.trim() || ''
+  if (!rawUrl) return ''
+  const resolved = resolveBackendImageUrl(rawUrl, baseUrl, '')
+  if (!resolved) return ''
+  try {
+    new URL(resolved)
+    return resolved
+  } catch {
+    return ''
+  }
+}
+
+export function openExternalPdf(url: string): void {
+  const openedWindow = window.open(url, '_blank', 'noopener,noreferrer')
+  if (!openedWindow) {
+    const link = document.createElement('a')
+    link.href = url
+    link.target = '_blank'
+    link.rel = 'noopener noreferrer'
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+  }
+}

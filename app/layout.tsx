@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next'
 import '@/styles/globals.css'
 import 'aos/dist/aos.css'
+import 'bootstrap-icons/font/bootstrap-icons.css'
 
 export const viewport: Viewport = {
   width: 'device-width',

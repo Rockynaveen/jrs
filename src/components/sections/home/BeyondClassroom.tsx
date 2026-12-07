@@ -1,64 +1,190 @@
 'use client'
 
-import React from 'react'
+import React, { useState, useEffect, useMemo } from 'react'
 import {
   Trophy,
   Music,
   Flame,
   FlaskConical,
   Wind,
+  Palette,
+  Activity,
+  Dumbbell,
+  Sparkles,
+  Bike,
+  Heart,
+  Compass,
 } from 'lucide-react'
 import SchoolImage from '@/components/common/SchoolImage'
+import { getBeyondClassrooms } from '@/services/home.service'
+import { API_BASE_URL } from '@/services/api'
+import type { BeyondClassroomActivity } from '@/types/home.types'
 
-const activities = [
+const LUCIDE_ICONS: Record<string, React.ComponentType<{ className?: string; strokeWidth?: number }>> = {
+  trophy: Trophy,
+  sports: Trophy,
+  music: Music,
+  flame: Flame,
+  dance: Flame,
+  flask: FlaskConical,
+  flaskconical: FlaskConical,
+  science: FlaskConical,
+  wind: Wind,
+  skating: Wind,
+  palette: Palette,
+  art: Palette,
+  painting: Palette,
+  activity: Activity,
+  yoga: Activity,
+  dumbbell: Dumbbell,
+  karate: Dumbbell,
+  sparkles: Sparkles,
+  bike: Bike,
+  heart: Heart,
+  compass: Compass,
+}
+
+// Color palettes matching the original design
+const COLOR_PALETTES = [
   {
-    title: 'Sports',
-    icon: Trophy,
-    image: '/images/beyond/sports.jpg',
-    imagePosition: 'object-[center_65%]',
     haloBg: 'bg-rose-500/25 border-rose-400/40 shadow-[0_0_20px_rgba(244,63,94,0.45)]',
     circleBg: 'bg-gradient-to-br from-rose-400 to-rose-600 shadow-[0_2px_8px_rgba(244,63,94,0.5)]',
     dashBg: 'bg-rose-500',
   },
   {
-    title: 'Music',
-    icon: Music,
-    image: '/images/beyond/music.jpg',
-    imagePosition: 'object-[center_20%]',
     haloBg: 'bg-sky-500/25 border-sky-400/40 shadow-[0_0_20px_rgba(14,165,233,0.45)]',
     circleBg: 'bg-gradient-to-br from-sky-400 to-sky-600 shadow-[0_2px_8px_rgba(14,165,233,0.5)]',
     dashBg: 'bg-sky-500',
   },
   {
-    title: 'Dance',
-    icon: Flame,
-    image: '/images/beyond/dance.jpg',
-    imagePosition: 'object-[center_55%]',
     haloBg: 'bg-pink-500/25 border-pink-400/40 shadow-[0_0_20px_rgba(236,72,153,0.45)]',
     circleBg: 'bg-gradient-to-br from-pink-400 to-pink-600 shadow-[0_2px_8px_rgba(236,72,153,0.5)]',
     dashBg: 'bg-pink-500',
   },
   {
-    title: 'Science & Activities',
-    icon: FlaskConical,
-    image: '/images/beyond/science.jpg',
-    imagePosition: 'object-[center_35%]',
     haloBg: 'bg-blue-500/25 border-blue-400/40 shadow-[0_0_20px_rgba(59,130,246,0.45)]',
     circleBg: 'bg-gradient-to-br from-blue-400 to-blue-600 shadow-[0_2px_8px_rgba(59,130,246,0.5)]',
     dashBg: 'bg-blue-500',
   },
   {
-    title: 'Skating',
-    icon: Wind,
-    image: '/images/beyond/skating.jpg',
-    imagePosition: 'object-[center_45%]',
     haloBg: 'bg-emerald-500/25 border-emerald-400/40 shadow-[0_0_20px_rgba(16,185,129,0.45)]',
     circleBg: 'bg-gradient-to-br from-emerald-400 to-emerald-600 shadow-[0_2px_8px_rgba(16,185,129,0.5)]',
     dashBg: 'bg-emerald-500',
   },
+  {
+    haloBg: 'bg-amber-500/25 border-amber-400/40 shadow-[0_0_20px_rgba(245,158,11,0.45)]',
+    circleBg: 'bg-gradient-to-br from-amber-400 to-amber-600 shadow-[0_2px_8px_rgba(245,158,11,0.5)]',
+    dashBg: 'bg-amber-500',
+  },
+  {
+    haloBg: 'bg-purple-500/25 border-purple-400/40 shadow-[0_0_20px_rgba(168,85,247,0.45)]',
+    circleBg: 'bg-gradient-to-br from-purple-400 to-purple-600 shadow-[0_2px_8px_rgba(168,85,247,0.5)]',
+    dashBg: 'bg-purple-500',
+  },
 ]
 
+// Dynamic Icon renderer supporting image URLs, bootstrap-icons classes, and Lucide icons
+function DynamicActivityIcon({ icon }: { icon?: string | null }) {
+  if (!icon || typeof icon !== 'string' || !icon.trim()) {
+    return <Sparkles className="w-[17px] h-[17px] sm:w-[18px] sm:h-[18px] text-white" strokeWidth={2.3} />
+  }
+
+  const trimmed = icon.trim()
+
+  // 1. Image URL
+  if (
+    trimmed.startsWith('http://') ||
+    trimmed.startsWith('https://') ||
+    trimmed.startsWith('/')
+  ) {
+    return <img src={trimmed} alt="" className="w-5 h-5 object-contain" />
+  }
+
+  // 2. Class names (Bootstrap Icons "bi bi-...", "bi-...", FontAwesome, etc.)
+  if (
+    trimmed.includes(' ') ||
+    trimmed.startsWith('bi-') ||
+    trimmed.startsWith('fa-') ||
+    trimmed.startsWith('ri-')
+  ) {
+    const fullClass =
+      !trimmed.includes(' ') && trimmed.startsWith('bi-')
+        ? `bi ${trimmed}`
+        : trimmed
+    return <i className={`${fullClass} text-[18px] text-white leading-none`} />
+  }
+
+  // 3. Lucide icon name matching
+  const cleanKey = trimmed.toLowerCase().replace(/[-_\s]/g, '')
+  const LucideComp = LUCIDE_ICONS[cleanKey]
+  if (LucideComp) {
+    return <LucideComp className="w-[17px] h-[17px] sm:w-[18px] sm:h-[18px] text-white" strokeWidth={2.3} />
+  }
+
+  // 4. Fallback to Bootstrap icon by name
+  return <i className={`bi bi-${trimmed} text-[18px] text-white leading-none`} />
+}
+
+// Helper to resolve absolute or relative image URLs from backend
+function resolveImageUrl(imagePath?: string | null): string {
+  if (!imagePath || typeof imagePath !== 'string') return ''
+  const trimmed = imagePath.trim()
+  if (!trimmed) return ''
+  if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+    return trimmed
+  }
+  const base = (process.env.NEXT_PUBLIC_API_BASE_URL || API_BASE_URL).replace(/\/+$/, '')
+  const clean = trimmed.startsWith('/') ? trimmed : `/${trimmed}`
+  return `${base}${clean}`
+}
+
 export default function BeyondClassroom() {
+  const [activities, setActivities] = useState<BeyondClassroomActivity[]>([])
+  const [isLoading, setIsLoading] = useState(true)
+
+  // Fetch activities from API
+  useEffect(() => {
+    let isMounted = true
+
+    const fetchActivities = async () => {
+      try {
+        const response = await getBeyondClassrooms()
+        if (isMounted) {
+          const list = Array.isArray(response)
+            ? response
+            : Array.isArray((response as any)?.data)
+              ? (response as any).data
+              : []
+          setActivities(list)
+        }
+      } catch (error) {
+        console.error('Failed to load beyond classroom activities:', error)
+      } finally {
+        if (isMounted) {
+          setIsLoading(false)
+        }
+      }
+    }
+
+    fetchActivities()
+
+    return () => {
+      isMounted = false
+    }
+  }, [])
+
+  // Filter only active activities and sort by sort_order ascending
+  const activeActivities = useMemo(() => {
+    return activities
+      .filter((item) => item.is_active === true)
+      .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
+  }, [activities])
+
+  // If loading or no active activities, gracefully hide section without displaying hardcoded dummy data
+  if (isLoading || activeActivities.length === 0) {
+    return null
+  }
+
   return (
     <section id="beyond" className="py-12 sm:py-14 bg-white overflow-hidden scroll-mt-20">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -78,13 +204,15 @@ export default function BeyondClassroom() {
           </h2>
         </div>
 
-        {/* 5 Cards Grid matching the exact design in the image */}
+        {/* Dynamic Cards Grid matching the exact design (single row on Home page) */}
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 sm:gap-5 lg:gap-5 xl:gap-6 items-stretch w-full">
-          {activities.map((item, index) => {
-            const Icon = item.icon
+          {activeActivities.slice(0, 5).map((item, index) => {
+            const palette = COLOR_PALETTES[index % COLOR_PALETTES.length]
+            const imgUrl = resolveImageUrl(item.image_path)
+
             return (
               <div
-                key={index}
+                key={item.id}
                 data-aos="fade-up"
                 data-aos-delay={index * 70}
                 className="group relative rounded-[22px] sm:rounded-[24px] overflow-hidden bg-slate-900 h-[290px] sm:h-[310px] lg:h-[330px] xl:h-[345px] flex flex-col justify-end transition-all duration-300 hover:-translate-y-1.5 hover:shadow-[0_20px_40px_rgba(0,0,0,0.22)] shadow-[0_10px_28px_rgba(0,0,0,0.12)]"
@@ -92,9 +220,9 @@ export default function BeyondClassroom() {
                 {/* Background Activity Photo */}
                 <div className="absolute inset-0 w-full h-full overflow-hidden">
                   <SchoolImage
-                    src={item.image}
+                    src={imgUrl}
                     alt={item.title.replace('\n', ' ')}
-                    className={`w-full h-full object-cover ${item.imagePosition || 'object-center'} group-hover:scale-106 transition-transform duration-700 ease-out`}
+                    className="w-full h-full object-cover object-center group-hover:scale-106 transition-transform duration-700 ease-out"
                     fallbackText={item.title.replace('\n', ' ')}
                     fallbackBg="from-[#031c3f] to-[#0a2559]"
                   />
@@ -118,19 +246,24 @@ export default function BeyondClassroom() {
                     <div className="absolute -top-5 sm:-top-5.5 left-1/2 -translate-x-1/2 flex items-center justify-center">
                       {/* Outer Translucent Glowing Ring */}
                       <div
-                        className={`w-11 h-11 sm:w-11.5 sm:h-11.5 rounded-full border flex items-center justify-center backdrop-blur-md transition-transform duration-300 group-hover:scale-108 ${item.haloBg}`}
+                        className={`w-11 h-11 sm:w-11.5 sm:h-11.5 rounded-full border flex items-center justify-center backdrop-blur-md transition-transform duration-300 group-hover:scale-108 ${palette.haloBg}`}
                       >
                         {/* Inner Solid Gradient Circle */}
                         <div
-                          className={`w-8 h-8 sm:w-8.5 sm:h-8.5 rounded-full flex items-center justify-center ${item.circleBg}`}
+                          className={`w-8 h-8 sm:w-8.5 sm:h-8.5 rounded-full flex items-center justify-center ${palette.circleBg}`}
                         >
-                          <Icon className="w-[17px] h-[17px] sm:w-[18px] sm:h-[18px] text-white" strokeWidth={2.3} />
+                          <DynamicActivityIcon icon={item.icon} />
                         </div>
                       </div>
                     </div>
 
-                    {/* Card Heading */}
-                    <div className="w-full flex-1 flex items-center justify-center px-1">
+                    {/* Card Heading & Category */}
+                    <div className="w-full flex-1 flex flex-col items-center justify-center px-1">
+                      {item.category && (
+                        <span className="text-[10px] sm:text-[11px] font-semibold text-white/80 uppercase tracking-wider mb-0.5 drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)]">
+                          {item.category}
+                        </span>
+                      )}
                       <h3
                         style={{ fontSize: '14px', lineHeight: '22px' }}
                         className="text-white font-bold text-[13px] sm:text-[14px] text-center leading-[20px] sm:leading-[22px] tracking-tight drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)] whitespace-pre-line"
@@ -141,7 +274,7 @@ export default function BeyondClassroom() {
 
                     {/* Colored Underline matching icon color */}
                     <div
-                      className={`w-8 sm:w-9 h-[3px] rounded-full mt-1.5 transition-all duration-300 group-hover:w-12 ${item.dashBg}`}
+                      className={`w-8 sm:w-9 h-[3px] rounded-full mt-1.5 transition-all duration-300 group-hover:w-12 ${palette.dashBg}`}
                     />
                   </div>
                 </div>

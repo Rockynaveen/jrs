@@ -38,7 +38,7 @@ export default function BeyondClassroomPage() {
           imagePosition="object-cover object-center md:object-[center_35%]"
         />
 
-        {/* 3. Co-Curricular Excellence Section (10 Detailed Activity Cards) */}
+        {/* 3. Co-Curricular Excellence Section */}
         <div id="activities">
           <AboutBeyond />
         </div>

@@ -1,10 +1,23 @@
 'use client'
 
-import React from 'react'
+import React, { useState, useEffect } from 'react'
+import { getContactDetails } from '@/services/home.service'
 
 export default function WhatsAppButton() {
-  const phoneNumber = '919281409672'
+  const [phoneNumber, setPhoneNumber] = useState('919281409672')
   const message = 'Hello JRS International School, I would like to enquire about admissions.'
+
+  useEffect(() => {
+    getContactDetails()
+      .then((data) => {
+        if (data?.phone) {
+          const clean = data.phone.replace(/\D/g, '')
+          if (clean) setPhoneNumber(clean)
+        }
+      })
+      .catch(() => {})
+  }, [])
+
   const whatsappUrl = `https://wa.me/${phoneNumber}?text=${encodeURIComponent(message)}`
 
   return (

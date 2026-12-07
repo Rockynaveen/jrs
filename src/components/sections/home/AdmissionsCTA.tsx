@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState, useRef, useEffect } from 'react'
+import React, { useState, useRef, useEffect, useCallback } from 'react'
 import {
   GraduationCap,
   Sparkles,
@@ -18,12 +18,15 @@ import {
   ChevronLeft,
   ChevronRight,
   X,
+  Loader2,
 } from 'lucide-react'
 import { Card, CardContent } from '@/components/ui/card'
 import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
 import { Button } from '@/components/ui/button'
+import { submitAdmissionEnquiry, getAdmissionEnquiryOptions } from '@/services/home.service'
+import type { AdmissionEnquiryPayload, AdmissionEnquiryData } from '@/types/home.types'
 
 interface AdmissionsCTAProps {
   variant?: 'dark' | 'white'
@@ -33,13 +36,32 @@ export default function AdmissionsCTA({ variant = 'dark' }: AdmissionsCTAProps) 
   const isWhite = variant === 'white'
   const [step, setStep] = useState<1 | 2>(1)
   const [submitted, setSubmitted] = useState(false)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [isJustSubmitted, setIsJustSubmitted] = useState(false)
+  const submitTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (submitTimeoutRef.current) {
+        clearTimeout(submitTimeoutRef.current)
+      }
+    }
+  }, [])
+  const [backendMessage, setBackendMessage] = useState('')
+  const [submittedData, setSubmittedData] = useState<AdmissionEnquiryData | null>(null)
   const [errorMsg, setErrorMsg] = useState('')
+
+  // Dynamic dropdown options from backend (no hardcoded option values)
+  const [academicYearOptions, setAcademicYearOptions] = useState<string[]>([])
+  const [admissionTypeOptions, setAdmissionTypeOptions] = useState<string[]>([])
+  const [isOptionsLoading, setIsOptionsLoading] = useState<boolean>(true)
+  const [optionsError, setOptionsError] = useState<string | null>(null)
 
   // Form state
   const [formData, setFormData] = useState({
-    academicYear: '2027-2028',
+    academicYear: '',
     branch: 'JRS INTERNATIONAL SCHOOL',
-    admissionType: 'DAY SCHOLAR',
+    admissionType: '',
     countryCode: '91',
     parentMobile: '',
     studentDob: '',
@@ -50,11 +72,59 @@ export default function AdmissionsCTA({ variant = 'dark' }: AdmissionsCTAProps) 
     emailAddress: '',
   })
 
+  // Fetch enquiry options from API
+  const fetchOptions = useCallback(async () => {
+    setIsOptionsLoading(true)
+    setOptionsError(null)
+    try {
+      const res = await getAdmissionEnquiryOptions()
+      if (res?.success && res.data) {
+        const years = Array.isArray(res.data.academic_years)
+          ? res.data.academic_years.filter((y) => typeof y === 'string' && y.trim().length > 0)
+          : []
+        const types = Array.isArray(res.data.admission_types)
+          ? res.data.admission_types.filter((t) => typeof t === 'string' && t.trim().length > 0)
+          : []
+
+        setAcademicYearOptions(years)
+        setAdmissionTypeOptions(types)
+
+        setFormData((prev) => ({
+          ...prev,
+          academicYear: years.includes(prev.academicYear) ? prev.academicYear : years[0] || '',
+          admissionType: types.includes(prev.admissionType) ? prev.admissionType : types[0] || '',
+        }))
+      } else {
+        setAcademicYearOptions([])
+        setAdmissionTypeOptions([])
+      }
+    } catch (err) {
+      console.warn('Failed to load admission enquiry options:', err)
+      setAcademicYearOptions([])
+      setAdmissionTypeOptions([])
+      setOptionsError('Unable to load enquiry options. Please try again.')
+    } finally {
+      setIsOptionsLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    fetchOptions()
+  }, [fetchOptions])
+
   // Handle Step 1 ("Get" button)
   const handleGetDetails = (e: React.FormEvent) => {
     e.preventDefault()
     setErrorMsg('')
 
+    if (!formData.academicYear) {
+      setErrorMsg('Please select an academic year.')
+      return
+    }
+    if (!formData.admissionType) {
+      setErrorMsg('Please select an admission type.')
+      return
+    }
     if (!formData.parentMobile.trim()) {
       setErrorMsg('Please enter parent mobile number.')
       return
@@ -75,29 +145,98 @@ export default function AdmissionsCTA({ variant = 'dark' }: AdmissionsCTAProps) 
     setStep(2)
   }
 
-  // Handle Step 2 Final Submission
-  const handleFinalSubmit = (e: React.FormEvent) => {
+  // Handle Step 2 Final Submission via POST API
+  const handleFinalSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (isSubmitting || isJustSubmitted) return
     setErrorMsg('')
 
     if (!formData.studentName.trim() || !formData.parentName.trim()) {
       setErrorMsg('Please enter student name and parent name.')
       return
     }
-    setSubmitted(true)
+
+    // Build notes string from Step 2 fields
+    const notesParts: string[] = []
+    if (formData.studentName.trim()) {
+      notesParts.push(`Student: ${formData.studentName.trim()}`)
+    }
+    if (formData.parentName.trim()) {
+      notesParts.push(`Parent: ${formData.parentName.trim()}`)
+    }
+    if (formData.emailAddress.trim()) {
+      notesParts.push(`Email: ${formData.emailAddress.trim()}`)
+    }
+    const notesString = notesParts.join(' | ')
+
+    const payload: AdmissionEnquiryPayload = {
+      academic_year: formData.academicYear,
+      branch: formData.branch || 'JRS INTERNATIONAL SCHOOL',
+      admission_type: formData.admissionType,
+      grade: formData.grade,
+      parent_mobile: formData.parentMobile.trim(),
+      student_dob: formData.studentDob,
+      notes: notesString,
+    }
+
+    try {
+      setIsSubmitting(true)
+      const response = await submitAdmissionEnquiry(payload)
+      if (response?.success) {
+        setBackendMessage(response.message)
+        setSubmittedData(response.data)
+        setIsJustSubmitted(true)
+        if (submitTimeoutRef.current) {
+          clearTimeout(submitTimeoutRef.current)
+        }
+        submitTimeoutRef.current = setTimeout(() => {
+          setIsJustSubmitted(false)
+          setSubmitted(true)
+        }, 1000)
+      } else {
+        setErrorMsg(response?.message || 'Failed to submit admission enquiry. Please try again.')
+      }
+    } catch (error: any) {
+      console.error('Admission enquiry error:', error)
+      const validationErrors = error?.response?.data?.errors
+      if (validationErrors && typeof validationErrors === 'object') {
+        const messages = Object.values(validationErrors).flat().filter(Boolean)
+        if (messages.length > 0) {
+          setErrorMsg(messages.join(' '))
+          return
+        }
+      }
+      const apiMessage = error?.response?.data?.message
+      if (apiMessage) {
+        setErrorMsg(apiMessage)
+      } else {
+        setErrorMsg(
+          'An error occurred while submitting your enquiry. Please check your connection and try again.'
+        )
+      }
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   const resetForm = () => {
+    if (submitTimeoutRef.current) {
+      clearTimeout(submitTimeoutRef.current)
+      submitTimeoutRef.current = null
+    }
+    setIsJustSubmitted(false)
     setSubmitted(false)
+    setSubmittedData(null)
+    setBackendMessage('')
     setStep(1)
     setErrorMsg('')
     setDobSelectedYear(null)
     setDobSelectedMonth(null)
     setDobSelectedDay(null)
     setFormData({
-      academicYear: '2027-2028',
+      academicYear: academicYearOptions[0] || '',
       branch: 'JRS INTERNATIONAL SCHOOL',
-      admissionType: 'DAY SCHOLAR',
+      admissionType: admissionTypeOptions[0] || '',
       countryCode: '91',
       parentMobile: '',
       studentDob: '',
@@ -450,31 +589,33 @@ export default function AdmissionsCTA({ variant = 'dark' }: AdmissionsCTAProps) 
                     <h4 className={`text-xl font-bold ${isWhite ? 'text-[#031c3f]' : 'text-white'}`}>
                       Enquiry Submitted!
                     </h4>
-                    <p className={`text-xs sm:text-sm ${isWhite ? 'text-[#111]' : 'text-slate-200'} leading-relaxed max-w-xs mx-auto`}>
-                      Thank you for your interest. Our HR team will contact you at{' '}
-                      <span className={`font-semibold ${isWhite ? 'text-slate-900' : 'text-white'}`}>
-                        +{formData.countryCode} {formData.parentMobile}
-                      </span>{' '}
-                      shortly.
+                    <p className={`text-xs sm:text-sm ${isWhite ? 'text-[#111]' : 'text-slate-200'} leading-relaxed max-w-sm mx-auto`}>
+                      {backendMessage || 'Thank you! Your admission enquiry has been submitted successfully. Our admissions counsellor will contact you shortly.'}
                     </p>
 
                     <div className={`${isWhite ? 'bg-slate-50 border border-slate-200 text-[#111]' : 'bg-white/10 border border-white/20 text-slate-200'} rounded-xl p-3 text-left text-xs space-y-1.5 mt-3`}>
                       <div className="flex justify-between">
                         <span className={isWhite ? 'text-slate-500' : 'text-slate-300'}>Academic Year:</span>
-                        <span className={`font-semibold ${isWhite ? 'text-slate-900' : 'text-white'}`}>{formData.academicYear}</span>
+                        <span className={`font-semibold ${isWhite ? 'text-slate-900' : 'text-white'}`}>{submittedData?.academic_year || formData.academicYear}</span>
                       </div>
                       <div className="flex justify-between">
                         <span className={isWhite ? 'text-slate-500' : 'text-slate-300'}>Class:</span>
-                        <span className={`font-semibold ${isWhite ? 'text-slate-900' : 'text-white'}`}>{formData.grade}</span>
+                        <span className={`font-semibold ${isWhite ? 'text-slate-900' : 'text-white'}`}>{submittedData?.grade || formData.grade}</span>
                       </div>
                       <div className="flex justify-between">
-                        <span className={isWhite ? 'text-slate-500' : 'text-slate-300'}>Student:</span>
-                        <span className={`font-semibold ${isWhite ? 'text-slate-900' : 'text-white'}`}>{formData.studentName}</span>
+                        <span className={isWhite ? 'text-slate-500' : 'text-slate-300'}>Parent Mobile:</span>
+                        <span className={`font-semibold ${isWhite ? 'text-slate-900' : 'text-white'}`}>+{formData.countryCode} {submittedData?.parent_mobile || formData.parentMobile}</span>
                       </div>
                       <div className="flex justify-between">
                         <span className={isWhite ? 'text-slate-500' : 'text-slate-300'}>Admission Type:</span>
-                        <span className={`font-semibold ${isWhite ? 'text-slate-900' : 'text-white'}`}>{formData.admissionType}</span>
+                        <span className={`font-semibold ${isWhite ? 'text-slate-900' : 'text-white'}`}>{submittedData?.admission_type || formData.admissionType}</span>
                       </div>
+                      {submittedData?.status && (
+                        <div className="flex justify-between">
+                          <span className={isWhite ? 'text-slate-500' : 'text-slate-300'}>Status:</span>
+                          <span className={`font-semibold uppercase tracking-wider text-[11px] ${isWhite ? 'text-emerald-700' : 'text-emerald-400'}`}>{submittedData.status}</span>
+                        </div>
+                      )}
                     </div>
 
                     <div className="pt-3">
@@ -492,6 +633,22 @@ export default function AdmissionsCTA({ variant = 'dark' }: AdmissionsCTAProps) 
                 ) : step === 1 ? (
                   /* Step 1: 2 Fields per Row Grid Layout */
                   <form onSubmit={handleGetDetails} className="space-y-4">
+                    {optionsError && (
+                      <div className={`p-2.5 ${isWhite ? 'bg-red-50 border border-red-200 text-red-700' : 'bg-red-500/20 border border-red-500/40 text-red-200'} text-xs rounded-lg flex items-center justify-between gap-2`}>
+                        <div className="flex items-center gap-2">
+                          <AlertCircle className="w-4 h-4 shrink-0 text-red-500" />
+                          <span>{optionsError}</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={fetchOptions}
+                          className={`px-2.5 py-1 rounded text-[11px] font-semibold shrink-0 cursor-pointer transition-colors ${isWhite ? 'bg-red-600 text-white hover:bg-red-700' : 'bg-white/15 text-white hover:bg-white/25'}`}
+                        >
+                          Retry
+                        </button>
+                      </div>
+                    )}
+
                     {errorMsg && (
                       <div className={`p-2.5 ${isWhite ? 'bg-red-50 border border-red-200 text-red-700' : 'bg-red-500/20 border border-red-500/40 text-red-200'} text-xs rounded-lg flex items-center gap-2`}>
                         <AlertCircle className="w-4 h-4 shrink-0 text-red-500" />
@@ -511,10 +668,34 @@ export default function AdmissionsCTA({ variant = 'dark' }: AdmissionsCTAProps) 
                           onChange={(e) =>
                             setFormData({ ...formData, academicYear: e.target.value })
                           }
+                          disabled={isOptionsLoading || academicYearOptions.length === 0}
                           className={selectClass}
+                          required
                         >
-                          <option value="2027-2028" className={optionClass}>2027-2028</option>
-                          <option value="2028-2029" className={optionClass}>2028-2029</option>
+                          {isOptionsLoading ? (
+                            <option value="" className={optionClass}>
+                              Loading academic years...
+                            </option>
+                          ) : optionsError ? (
+                            <option value="" className={optionClass}>
+                              Unable to load academic years
+                            </option>
+                          ) : academicYearOptions.length === 0 ? (
+                            <option value="" className={optionClass}>
+                              No academic years available
+                            </option>
+                          ) : (
+                            <>
+                              <option value="" className={optionClass}>
+                                -SELECT ACADEMIC YEAR-
+                              </option>
+                              {academicYearOptions.map((yr) => (
+                                <option key={yr} value={yr} className={optionClass}>
+                                  {yr}
+                                </option>
+                              ))}
+                            </>
+                          )}
                         </Select>
                       </div>
 
@@ -548,11 +729,34 @@ export default function AdmissionsCTA({ variant = 'dark' }: AdmissionsCTAProps) 
                           onChange={(e) =>
                             setFormData({ ...formData, admissionType: e.target.value })
                           }
+                          disabled={isOptionsLoading || admissionTypeOptions.length === 0}
                           className={selectClass}
+                          required
                         >
-                          <option value="DAY SCHOLAR" className={optionClass}>DAY SCHOLAR</option>
-                          <option value="DAY BOARDING" className={optionClass}>DAY BOARDING</option>
-                          <option value="RESIDENTIAL" className={optionClass}>RESIDENTIAL</option>
+                          {isOptionsLoading ? (
+                            <option value="" className={optionClass}>
+                              Loading admission types...
+                            </option>
+                          ) : optionsError ? (
+                            <option value="" className={optionClass}>
+                              Unable to load admission types
+                            </option>
+                          ) : admissionTypeOptions.length === 0 ? (
+                            <option value="" className={optionClass}>
+                              No admission types available
+                            </option>
+                          ) : (
+                            <>
+                              <option value="" className={optionClass}>
+                                -SELECT ADMISSION TYPE-
+                              </option>
+                              {admissionTypeOptions.map((type) => (
+                                <option key={type} value={type} className={optionClass}>
+                                  {type}
+                                </option>
+                              ))}
+                            </>
+                          )}
                         </Select>
                       </div>
 
@@ -981,20 +1185,39 @@ export default function AdmissionsCTA({ variant = 'dark' }: AdmissionsCTAProps) 
                       <Button
                         type="button"
                         variant="outline"
+                        disabled={isSubmitting || isJustSubmitted}
                         onClick={() => setStep(1)}
-                        className={`h-10 text-xs px-4 ${isWhite ? 'bg-slate-100 border-slate-200 text-[#111] hover:bg-slate-200' : 'bg-white/10 border-white/20 text-white hover:bg-white/20'} rounded-xl`}
+                        className={`h-10 text-xs px-4 ${isWhite ? 'bg-slate-100 border-slate-200 text-[#111] hover:bg-slate-200' : 'bg-white/10 border-white/20 text-white hover:bg-white/20'} rounded-xl disabled:opacity-50`}
                       >
                         Back
                       </Button>
                       <Button
                         type="submit"
-                        className={`h-10 px-6 ${isWhite
-                          ? 'bg-[#e31e24] hover:bg-[#c9181e] text-white shadow-red-600/20'
-                          : 'bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-950 shadow-amber-500/20'
-                          } font-bold text-xs uppercase tracking-wider rounded-xl shadow-lg transition-all duration-300 active:scale-[0.98] flex items-center justify-center gap-2 group`}
+                        disabled={isSubmitting || isJustSubmitted}
+                        className={`h-10 px-6 ${
+                          isJustSubmitted
+                            ? 'bg-emerald-600 hover:bg-emerald-600 text-white shadow-emerald-500/20 disabled:opacity-100'
+                            : isWhite
+                            ? 'bg-[#e31e24] hover:bg-[#c9181e] text-white shadow-red-600/20 disabled:opacity-60'
+                            : 'bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-950 shadow-amber-500/20 disabled:opacity-60'
+                          } font-bold text-xs uppercase tracking-wider rounded-xl shadow-lg transition-all duration-300 active:scale-[0.98] flex items-center justify-center gap-2 group disabled:cursor-not-allowed`}
                       >
-                        <span>Submit Enquiry</span>
-                        <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                        {isSubmitting ? (
+                          <>
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                            <span>Submitting...</span>
+                          </>
+                        ) : isJustSubmitted ? (
+                          <>
+                            <CheckCircle2 className="w-4 h-4" />
+                            <span>Submitted</span>
+                          </>
+                        ) : (
+                          <>
+                            <span>Submit Enquiry</span>
+                            <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                          </>
+                        )}
                       </Button>
                     </div>
                   </form>
