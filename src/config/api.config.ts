@@ -16,6 +16,7 @@ export const apiConfig = {
     admissionCriteria: '/api/admission-criteria',
     admissionProcess: '/api/admission-process',
     beyondClassrooms: '/api/beyond-classrooms',
+    beyondClassroomCta: '/api/beyond-classroom-cta',
     events: '/api/events',
     eventsPage: '/api/events-page',
     eventsPageBySlug: (slug: string) => `/api/events-page/${encodeURIComponent(slug)}`,
@@ -70,6 +71,7 @@ export const apiConfig = {
   photoGallery: '/api/photo-gallery',
   videoGallery: '/api/video-gallery',
   campus360: '/api/360-campus',
+  beyondClassroomCta: '/api/beyond-classroom-cta',
   breadcrumbBanners: '/api/breadcrumb-banners',
 }
 

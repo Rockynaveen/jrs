@@ -221,6 +221,25 @@ export interface BeyondClassroomResponse {
 
 export type BeyondClassroomsApiResponse = BeyondClassroomResponse
 
+export interface BeyondClassroomCtaData {
+  id: number
+  badge?: string | null
+  title: string
+  highlight_text?: string | null
+  description?: string | null
+  image_path?: string | null
+  image_url?: string | null
+  is_active: boolean
+  created_at?: string
+  updated_at?: string
+}
+
+export interface BeyondClassroomCtaApiResponse {
+  success: boolean
+  message?: string
+  data: BeyondClassroomCtaData | null
+}
+
 export interface SchoolEventLinkedTab {
   id: number
   name: string

@@ -20,6 +20,7 @@ import type {
   BreadcrumbBannerItem,
   BeyondClassroomsApiResponse,
   BeyondClassroomResponse,
+  BeyondClassroomCtaData,
   EventsApiResponse,
   FacilitiesApiResponse,
   AboutApiResponse,
@@ -363,6 +364,23 @@ export const getBeyondClassrooms = async (): Promise<BeyondClassroomResponse> =>
   }
 };
 
+// Get Beyond Classroom CTA Banner
+export const getBeyondClassroomCta = async (): Promise<BeyondClassroomCtaData | null> => {
+  try {
+    const response = await apiClient.get(apiConfig.home.beyondClassroomCta);
+    const raw = response.data?.data;
+    if (Array.isArray(raw)) {
+      return raw[0] ?? null;
+    }
+    return raw ?? null;
+  } catch (error: any) {
+    if (error?.response?.status === 404) {
+      return null;
+    }
+    throw error;
+  }
+};
+
 // Get Events
 export const getEvents = async (): Promise<EventsApiResponse> => {
   const response = await apiClient.get(apiConfig.home.events);
@@ -652,6 +670,7 @@ const homeService = {
   getAdmissionCriteria,
   getAdmissionProcess,
   getBeyondClassrooms,
+  getBeyondClassroomCta,
   getEvents,
   getEventsPage,
   getEventsPageBySlug,

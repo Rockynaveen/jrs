@@ -208,7 +208,7 @@ export default function Hero() {
 
           return (
             <div
-              key={slide.id || idx}
+              key={`${slide.id ?? 'slide'}-${slide.slide_index ?? idx}-${idx}`}
               className={`absolute inset-0 transition-opacity duration-1000 ease-in-out ${
                 activeSlide === idx ? 'opacity-100' : 'opacity-0 pointer-events-none'
               }`}
@@ -223,9 +223,6 @@ export default function Hero() {
             </div>
           )
         })}
-
-        {/* Uniform Overlay across entire hero section (increased to 55% for enhanced contrast) */}
-        <div className="absolute inset-0 bg-black/50 z-[1] pointer-events-none" />
       </div>
 
       {/* Latest News Marquee Ticker (Below Header, Attached to the End) */}

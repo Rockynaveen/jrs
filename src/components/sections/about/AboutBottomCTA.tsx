@@ -3,19 +3,54 @@
 import React, { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { ArrowRight, Play, X, ExternalLink } from 'lucide-react'
+import { getBeyondClassroomCta } from '@/services/home.service'
+import { API_BASE_URL } from '@/lib/axios'
+import { resolveBackendImageUrl } from '@/lib/utils'
+import type { BeyondClassroomCtaData } from '@/types/home.types'
 
 interface AboutBottomCTAProps {
   imageSrc?: string
   imageAlt?: string
   imagePosition?: string
+  fetchBeyondCta?: boolean
 }
 
 export default function AboutBottomCTA({
   imageSrc = '/images/science.jpg',
   imageAlt = 'JRS International School Students in Science Lab',
   imagePosition = 'object-center lg:object-[center_20%]',
+  fetchBeyondCta = false,
 }: AboutBottomCTAProps = {}) {
   const [isVideoModalOpen, setIsVideoModalOpen] = useState(false)
+  const [ctaData, setCtaData] = useState<BeyondClassroomCtaData | null>(null)
+  const [isLoading, setIsLoading] = useState<boolean>(fetchBeyondCta)
+  const [imageError, setImageError] = useState(false)
+
+  useEffect(() => {
+    if (!fetchBeyondCta) return
+
+    let isMounted = true
+    setIsLoading(true)
+    setImageError(false)
+
+    getBeyondClassroomCta()
+      .then((data) => {
+        if (isMounted) {
+          setCtaData(data)
+        }
+      })
+      .catch((err) => {
+        console.warn('Failed to load beyond classroom CTA:', err)
+        if (isMounted) setCtaData(null)
+      })
+      .finally(() => {
+        if (isMounted) setIsLoading(false)
+      })
+
+    return () => {
+      isMounted = false
+    }
+  }, [fetchBeyondCta])
 
   // Handle escape key and body scroll lock for video popup
   useEffect(() => {
@@ -37,6 +72,50 @@ export default function AboutBottomCTA({
       window.removeEventListener('keydown', handleKeyDown)
     }
   }, [isVideoModalOpen])
+
+  if (fetchBeyondCta && isLoading) {
+    return (
+      <section
+        className="relative overflow-hidden bg-[#031c3f] text-white"
+        aria-busy="true"
+        aria-label="Loading beyond classroom call to action"
+      >
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-[50px]">
+          <div className="max-w-xl lg:max-w-2xl space-y-4 animate-pulse">
+            <div className="h-6 w-44 rounded-full bg-white/15" />
+            <div className="h-10 w-3/4 rounded bg-white/15" />
+            <div className="h-10 w-1/2 rounded bg-white/15" />
+            <div className="h-5 w-full max-w-lg rounded bg-white/10" />
+            <div className="flex gap-3 pt-2">
+              <div className="h-11 w-44 rounded-full bg-white/15" />
+              <div className="h-11 w-44 rounded-full bg-white/10" />
+            </div>
+          </div>
+        </div>
+      </section>
+    )
+  }
+
+  if (fetchBeyondCta && (!ctaData || !ctaData.is_active)) {
+    return null
+  }
+
+  const displayBadge = fetchBeyondCta ? ctaData?.badge?.trim() || '' : ''
+  const displayTitle = fetchBeyondCta
+    ? ctaData?.title?.trim() || ''
+    : 'Give Your Child a Strong'
+  const displayHighlight = fetchBeyondCta
+    ? ctaData?.highlight_text?.trim() || ''
+    : 'for Tomorrow'
+  const displayDescription = fetchBeyondCta
+    ? ctaData?.description?.trim() || ''
+    : 'Join JRS International School and be a part of a nurturing environment that shapes confident, responsible and future-ready individuals.'
+  const displayImageSrc = fetchBeyondCta
+    ? resolveBackendImageUrl(ctaData?.image_url || ctaData?.image_path, API_BASE_URL, '')
+    : imageSrc
+  const displayImageAlt = fetchBeyondCta
+    ? ctaData?.title || 'Beyond Classroom CTA'
+    : imageAlt
 
   return (
     <section className="relative overflow-hidden bg-[#031c3f] text-white">
@@ -65,32 +144,48 @@ export default function AboutBottomCTA({
       </div>
 
       {/* Right Column: Students Photo touching the right edge of the section */}
-      <div className="lg:absolute lg:inset-y-0 lg:right-0 lg:w-[50%] xl:w-[54%] w-full h-[220px] sm:h-[340px] lg:h-full z-0 overflow-hidden">
-        <img
-          src={imageSrc}
-          alt={imageAlt}
-          className={`w-full h-full object-cover ${imagePosition} transform hover:scale-105 transition-transform duration-700`}
-        />
+      {displayImageSrc && !imageError && (
+        <div className="lg:absolute lg:inset-y-0 lg:right-0 lg:w-[50%] xl:w-[54%] w-full h-[220px] sm:h-[340px] lg:h-full z-0 overflow-hidden">
+          <img
+            src={displayImageSrc}
+            alt={displayImageAlt}
+            onError={() => setImageError(true)}
+            className={`w-full h-full object-cover ${imagePosition} transform hover:scale-105 transition-transform duration-700`}
+          />
 
-        {/* Seamless Gradient Fade on the Left of the Image to blend into Navy */}
-        <div className="absolute inset-y-0 left-0 w-28 sm:w-44 lg:w-60 bg-gradient-to-r from-[#031c3f] via-[#031c3f]/85 to-transparent pointer-events-none" />
-        {/* Soft Gradient Fade at the Bottom */}
-        <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[#031c3f]/80 to-transparent pointer-events-none" />
-        {/* Soft Gradient at the Top for mobile */}
-        <div className="absolute inset-x-0 top-0 h-14 bg-gradient-to-b from-[#031c3f]/60 to-transparent lg:hidden pointer-events-none" />
-      </div>
+          {/* Seamless Gradient Fade on the Left of the Image to blend into Navy */}
+          <div className="absolute inset-y-0 left-0 w-28 sm:w-44 lg:w-60 bg-gradient-to-r from-[#031c3f] via-[#031c3f]/85 to-transparent pointer-events-none" />
+          {/* Soft Gradient Fade at the Bottom */}
+          <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[#031c3f]/80 to-transparent pointer-events-none" />
+          {/* Soft Gradient at the Top for mobile */}
+          <div className="absolute inset-x-0 top-0 h-14 bg-gradient-to-b from-[#031c3f]/60 to-transparent lg:hidden pointer-events-none" />
+        </div>
+      )}
 
       <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="max-w-xl lg:max-w-2xl py-[50px] space-y-4 sm:space-y-5">
-          {/* Left Column: CTA Content */}
-          <h2 className="text-2xl sm:text-3xl md:text-[36px] md:leading-[46px] lg:text-[42px] lg:leading-[52px] font-bold text-white tracking-tight">
-            Give Your Child a Strong <br />
-            Foundation <span className="text-[#f59e0b]">for Tomorrow</span>
-          </h2>
+          {displayBadge && (
+            <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white/10 border border-white/20 text-xs font-bold uppercase tracking-wider text-amber-300">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#e31e24]" />
+              <span>{displayBadge}</span>
+            </div>
+          )}
 
-          <p className="text-slate-300 text-sm sm:text-[15px] lg:text-[16px] lg:leading-[26px] max-w-lg opacity-90">
-            Join JRS International School and be a part of a nurturing environment that shapes confident, responsible and future-ready individuals.
-          </p>
+          {/* Left Column: CTA Content */}
+          {(displayTitle || displayHighlight) && (
+            <h2 className="text-2xl sm:text-3xl md:text-[36px] md:leading-[46px] lg:text-[42px] lg:leading-[52px] font-bold text-white tracking-tight">
+              {displayTitle}{' '}
+              {displayHighlight && (
+                <span className="text-[#f59e0b]">{displayHighlight}</span>
+              )}
+            </h2>
+          )}
+
+          {displayDescription && (
+            <p className="text-slate-300 text-sm sm:text-[15px] lg:text-[16px] lg:leading-[26px] max-w-lg opacity-90">
+              {displayDescription}
+            </p>
+          )}
 
           <div className="flex flex-wrap items-center gap-3.5 sm:gap-4 pt-3">
             {/* Enquire for Admission */}

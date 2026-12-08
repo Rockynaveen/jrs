@@ -37,6 +37,7 @@ export default function BeyondClassroomPage() {
 
         {/* 4. Bottom CTA Banner */}
         <AboutBottomCTA
+          fetchBeyondCta
           imageSrc="/images/beyond cta.png"
           imageAlt="JRS International School Beyond Classroom Activities"
           imagePosition="object-cover object-center lg:object-[center_15%]"
