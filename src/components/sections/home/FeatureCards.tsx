@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useState, useEffect, useMemo } from 'react'
+import AOS from 'aos'
 import {
   GraduationCap,
   Sparkles,
@@ -119,6 +120,12 @@ export default function FeatureCards() {
       .filter((item) => item.is_active === true)
       .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
   }, [features])
+
+  useEffect(() => {
+    if (activeFeatures.length > 0) {
+      AOS.refresh()
+    }
+  }, [activeFeatures])
 
   if (isLoading || activeFeatures.length === 0) {
     return null

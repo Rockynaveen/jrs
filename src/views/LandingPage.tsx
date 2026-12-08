@@ -22,7 +22,6 @@ export default function LandingPage() {
       easing: 'ease-out-cubic',
       once: true,
       offset: 50,
-      disable: 'mobile',
     })
   }, [])
   return (
