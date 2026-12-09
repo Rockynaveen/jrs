@@ -11,9 +11,12 @@ export const viewport: Viewport = {
 }
 
 export const metadata: Metadata = {
-
+  title: 'JRS International School | Empowering Future Leaders',
   description:
     'JRS International School, Uppal, Hyderabad. Committed to providing quality education with CBSE curriculum, world-class infrastructure, and holistic development.',
+  icons: {
+    icon: '/favicon.ico',
+  },
 }
 
 import WhatsAppButton from '@/components/common/WhatsAppButton'
@@ -38,7 +41,7 @@ export default function RootLayout({
         <WhatsAppButton />
 
         {/* Zoho SalesIQ Live Chat Widget */}
-        <Script id="zsiq-init" strategy="afterInteractive">
+        <Script id="zsiq-init" strategy="lazyOnload">
           {`
             window.$zoho = window.$zoho || {};
             $zoho.salesiq = $zoho.salesiq || { ready: function(){} };
@@ -47,7 +50,7 @@ export default function RootLayout({
         <Script
           id="zsiqscript"
           src="https://salesiq.zoho.in/widget?wc=siq03ac49bba0baf12c1689a69cfa7fab714cedc5f444bba32f2e99b8853a7da01a"
-          strategy="afterInteractive"
+          strategy="lazyOnload"
           defer
         />
       </body>

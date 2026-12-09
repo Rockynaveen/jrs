@@ -51,10 +51,16 @@ export default function AdmissionsPopup() {
       }
     }
 
-    loadPopup()
+    // Defer popup fetch & multi-MB image preload so above-the-fold Hero renders first
+    const timerId = window.setTimeout(() => {
+      if (isMounted) {
+        loadPopup()
+      }
+    }, 1200)
 
     return () => {
       isMounted = false
+      window.clearTimeout(timerId)
     }
   }, [])
 

@@ -4,6 +4,7 @@ import React, { useState, useEffect, useMemo } from 'react'
 import Link from 'next/link'
 import { ArrowRight } from 'lucide-react'
 import SchoolImage from '@/components/common/SchoolImage'
+import { useDeferredActivation } from '@/hooks'
 import { getEvents } from '@/services/home.service'
 import { API_BASE_URL } from '@/services/api'
 import type { SchoolEvent } from '@/types/home.types'
@@ -40,9 +41,11 @@ function getBadgeDayAndMonth(event: SchoolEvent): { day: string; month: string }
 export default function EventsSection() {
   const [events, setEvents] = useState<SchoolEvent[]>([])
   const [isLoading, setIsLoading] = useState(true)
+  const shouldFetch = useDeferredActivation(450)
 
   // Fetch events from backend API
   useEffect(() => {
+    if (!shouldFetch) return
     let isMounted = true
 
     const fetchEvents = async () => {
@@ -65,7 +68,7 @@ export default function EventsSection() {
     return () => {
       isMounted = false
     }
-  }, [])
+  }, [shouldFetch])
 
   // Filter only active events and sort by sort_order ascending
   const activeEvents = useMemo(() => {

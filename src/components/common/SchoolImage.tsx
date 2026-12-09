@@ -18,6 +18,7 @@ export default function SchoolImage({
   className = '',
   fallbackText,
   fallbackBg = 'from-slate-100 to-slate-200',
+  priority = false,
 }: SchoolImageProps) {
   const [error, setError] = useState(false)
 
@@ -46,7 +47,8 @@ export default function SchoolImage({
       alt={alt}
       className={`object-cover ${className}`}
       onError={() => setError(true)}
-      loading="lazy"
+      loading={priority ? 'eager' : 'lazy'}
+      fetchPriority={priority ? 'high' : undefined}
     />
   )
 }

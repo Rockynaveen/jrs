@@ -1,22 +1,31 @@
 'use client'
 
 import React, { useState, useEffect } from 'react'
+import { useDeferredActivation } from '@/hooks'
 import { getContactDetails } from '@/services/home.service'
 
 export default function WhatsAppButton() {
   const [phoneNumber, setPhoneNumber] = useState('919281409672')
+  const shouldFetch = useDeferredActivation(350)
   const message = 'Hello JRS International School, I would like to enquire about admissions.'
 
   useEffect(() => {
+    if (!shouldFetch) return
+    let isMounted = true
+
     getContactDetails()
       .then((data) => {
-        if (data?.phone) {
+        if (isMounted && data?.phone) {
           const clean = data.phone.replace(/\D/g, '')
           if (clean) setPhoneNumber(clean)
         }
       })
       .catch(() => {})
-  }, [])
+
+    return () => {
+      isMounted = false
+    }
+  }, [shouldFetch])
 
   const whatsappUrl = `https://wa.me/${phoneNumber}?text=${encodeURIComponent(message)}`
 

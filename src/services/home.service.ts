@@ -1,4 +1,4 @@
-import apiClient, { API_BASE_URL } from "@/services/api";
+import apiClient, { API_BASE_URL, cachedGet } from "@/services/api";
 import { apiConfig } from "@/config/api.config";
 import { resolveBackendImageUrl } from "@/lib/utils";
 
@@ -162,10 +162,17 @@ function normalizeTopBarData(raw: any): TopBarData {
   }
 }
 
+const CONFIG_CACHE_TTL_MS = 5 * 60 * 1000;
+const CONFIG_STALE_TTL_MS = 15 * 60 * 1000;
+const SHORT_CACHE_TTL_MS = 60 * 1000;
+const SHORT_STALE_TTL_MS = 5 * 60 * 1000;
+
 // Get Top Bar
 export const getTopBar = async (): Promise<TopBarApiResponse> => {
-  const response = await apiClient.get(apiConfig.home.topBar);
-  const payload = response.data;
+  const payload = await cachedGet<any>(apiConfig.home.topBar, {
+    ttlMs: CONFIG_CACHE_TTL_MS,
+    staleMs: CONFIG_STALE_TTL_MS,
+  });
   return {
     ...payload,
     data: normalizeTopBarData(payload?.data),
@@ -175,49 +182,40 @@ export const getTopBar = async (): Promise<TopBarApiResponse> => {
 // Get News Ticker
 export const getNewsTicker = async (): Promise<NewsTickerApiResponse> => {
   try {
-    const response = await apiClient.get(apiConfig.home.newsTicker);
-    return response.data;
+    return await cachedGet<NewsTickerApiResponse>(apiConfig.home.newsTicker, {
+      ttlMs: SHORT_CACHE_TTL_MS,
+      staleMs: SHORT_STALE_TTL_MS,
+    });
   } catch (error) {
     // When backend endpoint returns 500 or is unavailable, return empty list gracefully
-    console.warn('News ticker API temporarily unavailable (500):', error);
+    console.warn('News ticker API temporarily unavailable:', error);
     return { success: false, count: 0, data: [] };
   }
 };
 
 // Get Home Banner
 export const getHomeBanner = async (): Promise<HomeBannerApiResponse> => {
-  const response = await apiClient.get(apiConfig.home.homeBanner);
-  return response.data;
+  return cachedGet<HomeBannerApiResponse>(apiConfig.home.homeBanner);
 };
 
-let breadcrumbBannersPromise: Promise<BreadcrumbBannerItem[]> | null = null;
-
-// Get All Breadcrumb Banners (cached per page session)
+// Get All Breadcrumb Banners (deduplicated + cached across page reloads)
 export const getBreadcrumbBanners = async (slug?: string): Promise<BreadcrumbBannerItem[]> => {
-  if (!slug && breadcrumbBannersPromise) {
-    return breadcrumbBannersPromise;
-  }
-
-  const requestPromise = apiClient
-    .get(apiConfig.home.breadcrumbBanners, {
-      params: slug ? { slug } : undefined,
-    })
-    .then((response) => (Array.isArray(response.data?.data) ? response.data.data : []))
-    .catch((error: any) => {
-      if (!slug) {
-        breadcrumbBannersPromise = null;
+  try {
+    const payload = await cachedGet<{ data?: BreadcrumbBannerItem[] }>(
+      apiConfig.home.breadcrumbBanners,
+      {
+        params: slug ? { slug } : undefined,
+        ttlMs: CONFIG_CACHE_TTL_MS,
+        staleMs: CONFIG_STALE_TTL_MS,
       }
-      if (error?.response?.status === 404) {
-        return [];
-      }
-      throw error;
-    });
-
-  if (!slug) {
-    breadcrumbBannersPromise = requestPromise;
+    );
+    return Array.isArray(payload?.data) ? payload.data : [];
+  } catch (error: any) {
+    if (error?.response?.status === 404) {
+      return [];
+    }
+    throw error;
   }
-
-  return requestPromise;
 };
 
 // Get Single Breadcrumb Banner by Page Slug
@@ -233,6 +231,9 @@ export const getBreadcrumbBannerBySlug = async (
   );
   if (matchedFromAll) return matchedFromAll;
 
+  // Avoid a redundant second network call when the full list already loaded
+  if (list.length > 0) return null;
+
   const filteredList = await getBreadcrumbBanners(slug);
   return (
     filteredList.find((item) => item.page_slug?.trim().toLowerCase() === normalized) ?? null
@@ -241,26 +242,22 @@ export const getBreadcrumbBannerBySlug = async (
 
 // Get Features
 export const getFeatures = async (): Promise<FeaturesApiResponse> => {
-  const response = await apiClient.get(apiConfig.home.features);
-  return response.data;
+  return cachedGet<FeaturesApiResponse>(apiConfig.home.features);
 };
 
 // Get Stats
 export const getStats = async (): Promise<StatsApiResponse> => {
-  const response = await apiClient.get(apiConfig.home.stats);
-  return response.data;
+  return cachedGet<StatsApiResponse>(apiConfig.home.stats);
 };
 
 // Get Hero Slider
 export const getHeroSlider = async (): Promise<HeroSliderApiResponse> => {
-  const response = await apiClient.get(apiConfig.home.heroSlider);
-  return response.data;
+  return cachedGet<HeroSliderApiResponse>(apiConfig.home.heroSlider);
 };
 
 // Get Academic Programs
 export const getAcademicPrograms = async (): Promise<AcademicProgramsApiResponse> => {
-  const response = await apiClient.get(apiConfig.home.academicPrograms);
-  return response.data;
+  return cachedGet<AcademicProgramsApiResponse>(apiConfig.home.academicPrograms);
 };
 
 // Submit Admission Enquiry
@@ -273,15 +270,23 @@ export const submitAdmissionEnquiry = async (
 
 // Get Admission Enquiry Options
 export const getAdmissionEnquiryOptions = async (): Promise<AdmissionEnquiryOptionsResponse> => {
-  const response = await apiClient.get(apiConfig.home.admissionEnquiryOptions);
-  return response.data;
+  return cachedGet<AdmissionEnquiryOptionsResponse>(apiConfig.home.admissionEnquiryOptions, {
+    ttlMs: CONFIG_CACHE_TTL_MS,
+    staleMs: CONFIG_STALE_TTL_MS,
+  });
 };
 
 // Get Admission Brochure
 export const getAdmissionBrochure = async (): Promise<AdmissionBrochureData | null> => {
   try {
-    const response = await apiClient.get(apiConfig.home.admissionBrochure);
-    return response.data?.data ?? null;
+    const payload = await cachedGet<{ data?: AdmissionBrochureData | null }>(
+      apiConfig.home.admissionBrochure,
+      {
+        ttlMs: CONFIG_CACHE_TTL_MS,
+        staleMs: CONFIG_STALE_TTL_MS,
+      }
+    );
+    return payload?.data ?? null;
   } catch (error: any) {
     if (error?.response?.status === 404) {
       return null;
@@ -293,11 +298,17 @@ export const getAdmissionBrochure = async (): Promise<AdmissionBrochureData | nu
 // Get Admission Popup
 export const getAdmissionPopup = async (): Promise<AdmissionPopupData | null> => {
   try {
-    const response = await apiClient.get(apiConfig.home.admissionPopup);
-    if (response.data?.success === false) {
+    const payload = await cachedGet<{ success?: boolean; data?: AdmissionPopupData | null }>(
+      apiConfig.home.admissionPopup,
+      {
+        ttlMs: SHORT_CACHE_TTL_MS,
+        staleMs: SHORT_STALE_TTL_MS,
+      }
+    );
+    if (payload?.success === false) {
       return null;
     }
-    return response.data?.data ?? null;
+    return payload?.data ?? null;
   } catch (error: any) {
     if (error?.response?.status === 404) {
       return null;
@@ -309,8 +320,8 @@ export const getAdmissionPopup = async (): Promise<AdmissionPopupData | null> =>
 // Get Admission FAQs
 export const getAdmissionFaqs = async (): Promise<AdmissionFaqItem[]> => {
   try {
-    const response = await apiClient.get(apiConfig.home.admissionFaqs);
-    return Array.isArray(response.data?.data) ? response.data.data : [];
+    const payload = await cachedGet<{ data?: AdmissionFaqItem[] }>(apiConfig.home.admissionFaqs);
+    return Array.isArray(payload?.data) ? payload.data : [];
   } catch (error: any) {
     if (error?.response?.status === 404) {
       return [];
@@ -322,8 +333,10 @@ export const getAdmissionFaqs = async (): Promise<AdmissionFaqItem[]> => {
 // Get Admission Criteria
 export const getAdmissionCriteria = async (): Promise<AdmissionCriterionItem[]> => {
   try {
-    const response = await apiClient.get(apiConfig.home.admissionCriteria);
-    return Array.isArray(response.data?.data) ? response.data.data : [];
+    const payload = await cachedGet<{ data?: AdmissionCriterionItem[] }>(
+      apiConfig.home.admissionCriteria
+    );
+    return Array.isArray(payload?.data) ? payload.data : [];
   } catch (error: any) {
     if (error?.response?.status === 404) {
       return [];
@@ -335,8 +348,10 @@ export const getAdmissionCriteria = async (): Promise<AdmissionCriterionItem[]> 
 // Get Admission Process Steps
 export const getAdmissionProcess = async (): Promise<AdmissionProcessStepItem[]> => {
   try {
-    const response = await apiClient.get(apiConfig.home.admissionProcess);
-    return Array.isArray(response.data?.data) ? response.data.data : [];
+    const payload = await cachedGet<{ data?: AdmissionProcessStepItem[] }>(
+      apiConfig.home.admissionProcess
+    );
+    return Array.isArray(payload?.data) ? payload.data : [];
   } catch (error: any) {
     if (error?.response?.status === 404) {
       return [];
@@ -348,8 +363,7 @@ export const getAdmissionProcess = async (): Promise<AdmissionProcessStepItem[]>
 // Get Beyond Classrooms
 export const getBeyondClassrooms = async (): Promise<BeyondClassroomResponse> => {
   try {
-    const response = await apiClient.get(apiConfig.home.beyondClassrooms);
-    return response.data;
+    return await cachedGet<BeyondClassroomResponse>(apiConfig.home.beyondClassrooms);
   } catch (error: any) {
     if (error?.response?.status === 404) {
       return {
@@ -367,8 +381,10 @@ export const getBeyondClassrooms = async (): Promise<BeyondClassroomResponse> =>
 // Get Beyond Classroom CTA Banner
 export const getBeyondClassroomCta = async (): Promise<BeyondClassroomCtaData | null> => {
   try {
-    const response = await apiClient.get(apiConfig.home.beyondClassroomCta);
-    const raw = response.data?.data;
+    const payload = await cachedGet<{ data?: BeyondClassroomCtaData | BeyondClassroomCtaData[] | null }>(
+      apiConfig.home.beyondClassroomCta
+    );
+    const raw = payload?.data;
     if (Array.isArray(raw)) {
       return raw[0] ?? null;
     }
@@ -383,15 +399,14 @@ export const getBeyondClassroomCta = async (): Promise<BeyondClassroomCtaData | 
 
 // Get Events
 export const getEvents = async (): Promise<EventsApiResponse> => {
-  const response = await apiClient.get(apiConfig.home.events);
-  return response.data;
+  return cachedGet<EventsApiResponse>(apiConfig.home.events);
 };
 
 // Get Events Page Data (categories, sub-tabs, images, videos)
 export const getEventsPage = async (): Promise<EventsPageCategory[]> => {
   try {
-    const response = await apiClient.get(apiConfig.home.eventsPage);
-    return Array.isArray(response.data?.data) ? response.data.data : [];
+    const payload = await cachedGet<{ data?: EventsPageCategory[] }>(apiConfig.home.eventsPage);
+    return Array.isArray(payload?.data) ? payload.data : [];
   } catch (error: any) {
     if (error?.response?.status === 404) {
       return [];
@@ -403,8 +418,10 @@ export const getEventsPage = async (): Promise<EventsPageCategory[]> => {
 // Get Single Events Page Category by Slug
 export const getEventsPageBySlug = async (slug: string): Promise<EventsPageCategory | null> => {
   try {
-    const response = await apiClient.get(apiConfig.home.eventsPageBySlug(slug));
-    return response.data?.data ?? null;
+    const payload = await cachedGet<{ data?: EventsPageCategory | null }>(
+      apiConfig.home.eventsPageBySlug(slug)
+    );
+    return payload?.data ?? null;
   } catch (error: any) {
     if (error?.response?.status === 404) {
       return null;
@@ -416,10 +433,10 @@ export const getEventsPageBySlug = async (slug: string): Promise<EventsPageCateg
 // Get News & Media Items
 export const getNewsMedia = async (type: string = 'latest'): Promise<NewsMediaItem[]> => {
   try {
-    const response = await apiClient.get(apiConfig.home.newsMedia, {
+    const payload = await cachedGet<{ data?: NewsMediaItem[] }>(apiConfig.home.newsMedia, {
       params: { type },
     });
-    return Array.isArray(response.data?.data) ? response.data.data : [];
+    return Array.isArray(payload?.data) ? payload.data : [];
   } catch (error: any) {
     if (error?.response?.status === 404) {
       return [];
@@ -431,8 +448,8 @@ export const getNewsMedia = async (type: string = 'latest'): Promise<NewsMediaIt
 // Get Photo Gallery Items
 export const getPhotoGallery = async (): Promise<PhotoGalleryItem[]> => {
   try {
-    const response = await apiClient.get(apiConfig.home.photoGallery);
-    return Array.isArray(response.data?.data) ? response.data.data : [];
+    const payload = await cachedGet<{ data?: PhotoGalleryItem[] }>(apiConfig.home.photoGallery);
+    return Array.isArray(payload?.data) ? payload.data : [];
   } catch (error: any) {
     if (error?.response?.status === 404) {
       return [];
@@ -444,8 +461,8 @@ export const getPhotoGallery = async (): Promise<PhotoGalleryItem[]> => {
 // Get Video Gallery Items
 export const getVideoGallery = async (): Promise<VideoGalleryItem[]> => {
   try {
-    const response = await apiClient.get(apiConfig.home.videoGallery);
-    return Array.isArray(response.data?.data) ? response.data.data : [];
+    const payload = await cachedGet<{ data?: VideoGalleryItem[] }>(apiConfig.home.videoGallery);
+    return Array.isArray(payload?.data) ? payload.data : [];
   } catch (error: any) {
     if (error?.response?.status === 404) {
       return [];
@@ -457,8 +474,7 @@ export const getVideoGallery = async (): Promise<VideoGalleryItem[]> => {
 // Get 360 Campus Album & Images
 export const getCampus360 = async (): Promise<Campus360ApiResponse> => {
   try {
-    const response = await apiClient.get(apiConfig.home.campus360);
-    return response.data;
+    return await cachedGet<Campus360ApiResponse>(apiConfig.home.campus360);
   } catch (error: any) {
     if (error?.response?.status === 404) {
       return {
@@ -476,8 +492,7 @@ export const getCampus360 = async (): Promise<Campus360ApiResponse> => {
 // Get Facilities
 export const getFacilities = async (): Promise<FacilitiesApiResponse> => {
   try {
-    const response = await apiClient.get(apiConfig.home.facilities);
-    return response.data;
+    return await cachedGet<FacilitiesApiResponse>(apiConfig.home.facilities);
   } catch (error: any) {
     if (error?.response?.status === 404) {
       return {
@@ -494,45 +509,38 @@ export const getFacilities = async (): Promise<FacilitiesApiResponse> => {
 
 // Get About
 export const getAbout = async (): Promise<AboutApiResponse> => {
-  const response = await apiClient.get(apiConfig.home.about);
-  return response.data;
+  return cachedGet<AboutApiResponse>(apiConfig.home.about);
 };
 
 // Get Vision & Mission
 export const getVisionMission = async (): Promise<VisionMissionApiResponse> => {
-  const response = await apiClient.get(apiConfig.home.visionMission);
-  return response.data;
+  return cachedGet<VisionMissionApiResponse>(apiConfig.home.visionMission);
 };
 
 // Get Campus Tour
 export const getCampusTour = async (): Promise<CampusTourApiResponse> => {
-  const response = await apiClient.get(apiConfig.home.campusTour);
-  return response.data;
+  return cachedGet<CampusTourApiResponse>(apiConfig.home.campusTour);
 };
 
 // Get Why Choose Us
 export const getWhyChoose = async (): Promise<WhyChooseApiResponse> => {
-  const response = await apiClient.get(apiConfig.home.whyChoose);
-  return response.data;
+  return cachedGet<WhyChooseApiResponse>(apiConfig.home.whyChoose);
 };
 
 // Get PTA Members
 export const getPtaMembers = async (): Promise<PtaMembersApiResponse> => {
-  const response = await apiClient.get(apiConfig.home.ptaMembers);
-  return response.data;
+  return cachedGet<PtaMembersApiResponse>(apiConfig.home.ptaMembers);
 };
 
 // Get Chairman
 export const getChairman = async (): Promise<ChairmanApiResponse> => {
-  const response = await apiClient.get(apiConfig.home.chairman);
-  return response.data;
+  return cachedGet<ChairmanApiResponse>(apiConfig.home.chairman);
 };
 
 // Get Principal
 export const getPrincipal = async (): Promise<PrincipalApiResponse> => {
   try {
-    const response = await apiClient.get(apiConfig.home.principal);
-    return response.data;
+    return await cachedGet<PrincipalApiResponse>(apiConfig.home.principal);
   } catch (error: any) {
     if (error?.response?.status === 404) {
       return error.response?.data || { success: false, data: null };
@@ -543,27 +551,32 @@ export const getPrincipal = async (): Promise<PrincipalApiResponse> => {
 
 // Get Educational Society
 export const getEducationalSociety = async (): Promise<EducationalSocietyMember[]> => {
-  const response = await apiClient.get(apiConfig.home.educationalSociety);
-  return response.data.data;
+  const payload = await cachedGet<{ data?: EducationalSocietyMember[] }>(
+    apiConfig.home.educationalSociety
+  );
+  return payload?.data ?? [];
 };
 
 // Get School Management Committee
 export const getSchoolManagementCommittee = async (): Promise<SchoolManagementCommitteeMember[]> => {
-  const response = await apiClient.get(apiConfig.home.schoolManagementCommittee);
-  return response.data.data;
+  const payload = await cachedGet<{ data?: SchoolManagementCommitteeMember[] }>(
+    apiConfig.home.schoolManagementCommittee
+  );
+  return payload?.data ?? [];
 };
 
 // Get Mandatory Disclosure
 export const getMandatoryDisclosure = async (): Promise<MandatoryDisclosureData> => {
-  const response = await apiClient.get(apiConfig.home.mandatoryDisclosure);
-  return response.data.data;
+  const payload = await cachedGet<{ data: MandatoryDisclosureData }>(
+    apiConfig.home.mandatoryDisclosure
+  );
+  return payload.data;
 };
 
 // Get Academic Journeys
 export const getAcademicJourneys = async (): Promise<AcademicJourneysApiResponse> => {
   try {
-    const response = await apiClient.get(apiConfig.home.academicJourneys);
-    return response.data;
+    return await cachedGet<AcademicJourneysApiResponse>(apiConfig.home.academicJourneys);
   } catch (error: any) {
     if (error?.response?.status === 404) {
       return {
@@ -581,8 +594,10 @@ export const getAcademicJourneys = async (): Promise<AcademicJourneysApiResponse
 // Get Teaching Overview
 export const getTeachingOverview = async (): Promise<TeachingOverviewData | null> => {
   try {
-    const response = await apiClient.get(apiConfig.home.teachingOverview);
-    return response.data?.data ?? null;
+    const payload = await cachedGet<{ data?: TeachingOverviewData | null }>(
+      apiConfig.home.teachingOverview
+    );
+    return payload?.data ?? null;
   } catch (error: any) {
     if (error?.response?.status === 404) {
       return error.response?.data?.data ?? null;
@@ -594,8 +609,8 @@ export const getTeachingOverview = async (): Promise<TeachingOverviewData | null
 // Get Work Culture & Benefits
 export const getCareerBenefits = async (): Promise<CareerBenefitItem[]> => {
   try {
-    const response = await apiClient.get(apiConfig.home.careerBenefits);
-    return response.data?.data ?? [];
+    const payload = await cachedGet<{ data?: CareerBenefitItem[] }>(apiConfig.home.careerBenefits);
+    return payload?.data ?? [];
   } catch (error: any) {
     if (error?.response?.status === 404) {
       return [];
@@ -607,8 +622,10 @@ export const getCareerBenefits = async (): Promise<CareerBenefitItem[]> => {
 // Get Career How To Apply / Application Process
 export const getCareerHowToApply = async (): Promise<CareerHowToApplyData | null> => {
   try {
-    const response = await apiClient.get(apiConfig.home.careerHowToApply);
-    return response.data?.data ?? null;
+    const payload = await cachedGet<{ data?: CareerHowToApplyData | null }>(
+      apiConfig.home.careerHowToApply
+    );
+    return payload?.data ?? null;
   } catch (error: any) {
     if (error?.response?.status === 404) {
       return null;
@@ -620,8 +637,11 @@ export const getCareerHowToApply = async (): Promise<CareerHowToApplyData | null
 // Get Contact Details
 export const getContactDetails = async (): Promise<ContactDetailsData | null> => {
   try {
-    const response = await apiClient.get(apiConfig.home.contact);
-    return response.data?.data ?? null;
+    const payload = await cachedGet<{ data?: ContactDetailsData | null }>(apiConfig.home.contact, {
+      ttlMs: CONFIG_CACHE_TTL_MS,
+      staleMs: CONFIG_STALE_TTL_MS,
+    });
+    return payload?.data ?? null;
   } catch (error: any) {
     if (error?.response?.status === 404) {
       return null;
@@ -633,8 +653,11 @@ export const getContactDetails = async (): Promise<ContactDetailsData | null> =>
 // Get Contact Grades
 export const getContactGrades = async (): Promise<string[]> => {
   try {
-    const response = await apiClient.get(apiConfig.home.contactGrades);
-    return response.data?.data ?? [];
+    const payload = await cachedGet<{ data?: string[] }>(apiConfig.home.contactGrades, {
+      ttlMs: CONFIG_CACHE_TTL_MS,
+      staleMs: CONFIG_STALE_TTL_MS,
+    });
+    return payload?.data ?? [];
   } catch (error: any) {
     if (error?.response?.status === 404) {
       return [];

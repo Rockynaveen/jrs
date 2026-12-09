@@ -2,19 +2,24 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useDeferredActivation } from "@/hooks";
 import { getStats } from "@/services/home.service";
 import type { StatItem } from "@/types/home.types";
 
 export default function StatsBar() {
   const [stats, setStats] = useState<StatItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const shouldFetch = useDeferredActivation(400);
 
   useEffect(() => {
+    if (!shouldFetch) return;
+    let isMounted = true;
+
     const fetchStats = async () => {
       try {
         const response = await getStats();
 
-        if (response.success && Array.isArray(response.data)) {
+        if (isMounted && response.success && Array.isArray(response.data)) {
           const activeStats = response.data
             .filter((item) => item.is_active)
             .sort((a, b) => a.sort_order - b.sort_order);
@@ -24,12 +29,18 @@ export default function StatsBar() {
       } catch (error) {
         console.error("Failed to fetch stats:", error);
       } finally {
-        setLoading(false);
+        if (isMounted) {
+          setLoading(false);
+        }
       }
     };
 
     fetchStats();
-  }, []);
+
+    return () => {
+      isMounted = false;
+    };
+  }, [shouldFetch]);
 
   if (loading || stats.length === 0) return null;
 

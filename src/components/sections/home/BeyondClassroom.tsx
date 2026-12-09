@@ -18,6 +18,7 @@ import {
   X,
 } from 'lucide-react'
 import SchoolImage from '@/components/common/SchoolImage'
+import { useDeferredActivation } from '@/hooks'
 import { getBeyondClassrooms } from '@/services/home.service'
 import { API_BASE_URL } from '@/lib/axios'
 import { resolveBackendImageUrl, resolveVideoPlaybackSource } from '@/lib/utils'
@@ -132,6 +133,7 @@ export default function BeyondClassroom() {
   const [activities, setActivities] = useState<BeyondClassroomActivity[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [activeVideoItem, setActiveVideoItem] = useState<BeyondClassroomActivity | null>(null)
+  const shouldFetch = useDeferredActivation(300)
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -151,8 +153,9 @@ export default function BeyondClassroom() {
     }
   }, [activeVideoItem])
 
-  // Fetch activities from API
+  // Fetch activities from API (deferred briefly for above-the-fold priority)
   useEffect(() => {
+    if (!shouldFetch) return
     let isMounted = true
 
     const fetchActivities = async () => {
@@ -180,7 +183,7 @@ export default function BeyondClassroom() {
     return () => {
       isMounted = false
     }
-  }, [])
+  }, [shouldFetch])
 
   // Filter only active activities and sort by sort_order ascending
   const activeActivities = useMemo(() => {

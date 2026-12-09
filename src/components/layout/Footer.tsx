@@ -11,6 +11,7 @@ import {
   ArrowRight,
 } from 'lucide-react'
 import { getContactDetails, getAdmissionBrochure } from '@/services/home.service'
+import { useDeferredActivation } from '@/hooks'
 import { API_BASE_URL } from '@/lib/axios'
 import { resolveAdmissionBrochureUrl, openExternalPdf } from '@/lib/utils'
 import type { ContactDetailsData, AdmissionBrochureData } from '@/types/home.types'
@@ -22,6 +23,7 @@ export default function Footer() {
   const [brochure, setBrochure] = useState<AdmissionBrochureData | null>(null)
   const [isBrochureLoading, setIsBrochureLoading] = useState(false)
   const [brochureFeedback, setBrochureFeedback] = useState<string | null>(null)
+  const shouldFetchFooter = useDeferredActivation(350)
 
   useEffect(() => {
     const handleScroll = () => {
@@ -35,6 +37,7 @@ export default function Footer() {
   }, [])
 
   useEffect(() => {
+    if (!shouldFetchFooter) return
     let isMounted = true
 
     getContactDetails()
@@ -59,7 +62,7 @@ export default function Footer() {
     return () => {
       isMounted = false
     }
-  }, [])
+  }, [shouldFetchFooter])
 
   const brochureUrl = resolveAdmissionBrochureUrl(brochure, API_BASE_URL)
 

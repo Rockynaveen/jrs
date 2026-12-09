@@ -127,7 +127,29 @@ export default function FeatureCards() {
     }
   }, [activeFeatures])
 
-  if (isLoading || activeFeatures.length === 0) {
+  if (isLoading) {
+    return (
+      <section className="relative z-20 bg-transparent py-10 overflow-hidden" aria-busy="true" aria-label="Loading school highlights">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 lg:gap-5 items-stretch">
+            {[1, 2, 3, 4, 5].map((n) => (
+              <div
+                key={n}
+                className="bg-white rounded-2xl p-5 sm:p-6 border border-slate-100 shadow-sm flex flex-col items-center gap-3 animate-pulse min-h-[180px]"
+              >
+                <div className="w-12 h-12 rounded-2xl bg-slate-200" />
+                <div className="h-4 w-3/4 bg-slate-200 rounded mt-2" />
+                <div className="h-3 w-5/6 bg-slate-100 rounded" />
+                <div className="h-3 w-2/3 bg-slate-100 rounded" />
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+    )
+  }
+
+  if (activeFeatures.length === 0) {
     return null
   }
 

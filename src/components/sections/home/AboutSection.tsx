@@ -50,7 +50,7 @@ export default function AboutSection({ variant = 'home' }: AboutSectionProps) {
   const [error, setError] = useState<string | null>(null)
   const [isVideoModalOpen, setIsVideoModalOpen] = useState(false)
 
-  const fetchAboutData = useCallback(async (retryCount = 0) => {
+  const fetchAboutData = useCallback(async () => {
     setIsLoading(true)
     setError(null)
     try {
@@ -69,10 +69,6 @@ export default function AboutSection({ variant = 'home' }: AboutSectionProps) {
       }
     } catch (err) {
       console.error('Failed to load about content:', err)
-      if (retryCount < 2) {
-        setTimeout(() => fetchAboutData(retryCount + 1), 1500)
-        return
-      }
       setError('Failed to load About section')
       setAbout(null)
     } finally {
@@ -81,7 +77,7 @@ export default function AboutSection({ variant = 'home' }: AboutSectionProps) {
   }, [])
 
   useEffect(() => {
-    fetchAboutData(0)
+    fetchAboutData()
   }, [fetchAboutData])
 
   // Refresh AOS after data loads so elements animate properly

@@ -202,6 +202,12 @@ export default function Hero() {
     >
       {/* Background Hero Slider Images (full section width & height) */}
       <div className="absolute inset-0 z-0 overflow-hidden bg-gradient-to-b from-[#031127] via-[#051c3d] to-black">
+        {isHeroLoading && sortedSlides.length === 0 && (
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-gradient-to-br from-[#031c3f] via-[#0a2559] to-[#031127] animate-pulse"
+          />
+        )}
         {sortedSlides.map((slide, idx) => {
           const imgUrl = resolveImageUrl(slide.image_path)
           if (!imgUrl) return null
@@ -219,6 +225,7 @@ export default function Hero() {
                 className="w-full h-full object-cover object-center"
                 fallbackText="JRS International School"
                 fallbackBg="from-slate-800 via-slate-900 to-black"
+                priority={idx === 0}
               />
             </div>
           )
