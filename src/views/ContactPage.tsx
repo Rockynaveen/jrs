@@ -18,7 +18,6 @@ import {
   Mail,
   AlertCircle,
 } from 'lucide-react'
-import { FaWhatsapp } from 'react-icons/fa'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
@@ -27,6 +26,8 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { getContactDetails, getContactGrades, submitContactInquiry } from '@/services/home.service'
 import type { ContactDetailsData, ContactInquiryPayload } from '@/types/home.types'
+
+const SCHOOL_MAP_URL = 'https://maps.app.goo.gl/juVsQaHUqdzXzM3J8'
 
 export default function ContactPage() {
   const [formData, setFormData] = useState({
@@ -153,7 +154,7 @@ export default function ContactPage() {
       if (response?.success !== false) {
         setSubmitSuccessMessage(
           response?.message ||
-            'Thank you for contacting JRS International School. Our team will reach out to you shortly.'
+          'Thank you for contacting JRS International School. Our team will reach out to you shortly.'
         )
         setFormData({
           parentName: '',
@@ -179,7 +180,7 @@ export default function ContactPage() {
       const apiMessage = err?.response?.data?.message
       setSubmitError(
         apiMessage ||
-          'Unable to send your message right now. Please check your connection and try again.'
+        'Unable to send your message right now. Please check your connection and try again.'
       )
     } finally {
       setIsSubmitting(false)
@@ -267,36 +268,19 @@ export default function ContactPage() {
                       <span className="text-xs font-bold uppercase tracking-wider text-[#031c3f] block mb-1">
                         Campus Location
                       </span>
-                      {contact.map_link ? (
-                        <a
-                          href={contact.map_link}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-[14px] text-[#111] hover:text-[#013aa3] leading-relaxed block transition-colors group-hover:underline"
-                        >
-                          {contact.address}
-                        </a>
-                      ) : (
-                        <p className="text-[14px] text-[#111] leading-relaxed">
-                          {contact.address}
-                        </p>
-                      )}
-                      {contact.map_link && (
-                        <a
-                          href={contact.map_link}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 text-xs font-bold text-[#013aa3] hover:text-[#e31e24] mt-2 transition-colors"
-                        >
-                          <span>Open in Google Maps</span>
-                          <ExternalLink className="w-3.5 h-3.5" />
-                        </a>
-                      )}
+                      <a
+                        href={SCHOOL_MAP_URL}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-[14px] font-medium text-[#013aa3] hover:text-[#e31e24] leading-relaxed break-all block transition-colors underline"
+                      >
+                        {SCHOOL_MAP_URL}
+                      </a>
                     </div>
                   </div>
                 )}
 
-                {/* 2. Phone & WhatsApp Card */}
+                {/* 2. Phone Card */}
                 {(contact.phone || contact.phone_2) && (
                   <div
                     data-aos="fade-up"
@@ -312,26 +296,15 @@ export default function ContactPage() {
                     </div>
                     <div className="flex-1 min-w-0 space-y-1.5">
                       <span className="text-xs font-bold uppercase tracking-wider text-[#031c3f] block">
-                        Call & WhatsApp
+                        Call Us
                       </span>
                       {contact.phone && (
-                        <div className="flex flex-wrap items-center gap-2">
+                        <div>
                           <a
                             href={`tel:${contact.phone.replace(/[^\d+]/g, '')}`}
                             className="text-[15px] font-bold text-[#031c3f] hover:text-[#e31e24] transition-colors"
                           >
                             {contact.phone}
-                          </a>
-                          {/* WhatsApp Integration for Primary Number */}
-                          <a
-                            href={`https://wa.me/${contact.phone.replace(/\D/g, '')}?text=${encodeURIComponent('Hello JRS International School, I would like to enquire about admissions.')}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            aria-label="Chat on WhatsApp"
-                            className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#25D366]/10 text-[#128C7E] hover:bg-[#25D366] hover:text-white transition-all shadow-2xs"
-                          >
-                            <FaWhatsapp className="w-3.5 h-3.5" />
-                            <span>WhatsApp</span>
                           </a>
                         </div>
                       )}
@@ -515,8 +488,8 @@ export default function ContactPage() {
                             {isGradesLoading
                               ? 'Loading grades...'
                               : gradesError
-                              ? 'Select Grade (Grades unavailable)'
-                              : 'Select Grade'}
+                                ? 'Select Grade (Grades unavailable)'
+                                : 'Select Grade'}
                           </option>
                           {grades.map((gradeOption) => (
                             <option key={gradeOption} value={gradeOption}>
@@ -567,11 +540,10 @@ export default function ContactPage() {
                       variant={submitted ? 'default' : 'red'}
                       size="lg"
                       disabled={isSubmitting || submitted}
-                      className={`w-full rounded-full text-sm sm:text-base font-semibold transition-all ${
-                        submitted
-                          ? 'bg-emerald-600 hover:bg-emerald-600 text-white shadow-md shadow-emerald-500/20 disabled:opacity-100'
-                          : 'shadow-md shadow-red-500/20'
-                      }`}
+                      className={`w-full rounded-full text-sm sm:text-base font-semibold transition-all ${submitted
+                        ? 'bg-emerald-600 hover:bg-emerald-600 text-white shadow-md shadow-emerald-500/20 disabled:opacity-100'
+                        : 'shadow-md shadow-red-500/20'
+                        }`}
                     >
                       {isSubmitting ? (
                         <span>Sending message...</span>
