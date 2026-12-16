@@ -6,7 +6,7 @@ import Link from 'next/link'
 import Navbar from '@/components/layout/Navbar'
 import PageHero from '@/components/common/PageHero'
 import SocialLinks from '@/components/common/SocialLinks'
-import { resolveContactSocialLinks } from '@/lib/utils'
+import { resolveContactSocialLinks } from '@/lib/social'
 import Footer from '@/components/layout/Footer'
 import {
   Send,

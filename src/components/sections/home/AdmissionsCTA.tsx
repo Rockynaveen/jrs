@@ -26,6 +26,7 @@ import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
 import { Button } from '@/components/ui/button'
 import { submitAdmissionEnquiry, getAdmissionEnquiryOptions } from '@/services/home.service'
+import { scrollToAdmissionsEnquiry } from '@/lib/scroll'
 import type { AdmissionEnquiryPayload, AdmissionEnquiryData } from '@/types/home.types'
 
 interface AdmissionsCTAProps {
@@ -45,6 +46,87 @@ export default function AdmissionsCTA({ variant = 'dark' }: AdmissionsCTAProps) 
       if (submitTimeoutRef.current) {
         clearTimeout(submitTimeoutRef.current)
       }
+    }
+  }, [])
+
+  // Keep enquiry form aligned in view when navigated via #enquiry-form even as above sections finish async fetching
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+
+    const ENQUIRY_HASHES = new Set([
+      '#enquiry-form',
+      '#enquire',
+      '#enquiry',
+      '#enquire-now',
+      '#admissions',
+      '#contact',
+    ])
+
+    let observer: ResizeObserver | null = null
+    let stopTimer: ReturnType<typeof setTimeout> | null = null
+    let rafId: number | null = null
+    let cancelledByUser = false
+
+    const stopRealigning = () => {
+      cancelledByUser = true
+      observer?.disconnect()
+      observer = null
+      if (stopTimer) {
+        clearTimeout(stopTimer)
+        stopTimer = null
+      }
+      if (rafId !== null) {
+        cancelAnimationFrame(rafId)
+        rafId = null
+      }
+    }
+
+    const alignToEnquiry = (behavior: ScrollBehavior) => {
+      if (!ENQUIRY_HASHES.has(window.location.hash.toLowerCase())) return
+
+      cancelledByUser = false
+      observer?.disconnect()
+      if (stopTimer) clearTimeout(stopTimer)
+
+      const performScroll = () => {
+        if (cancelledByUser) return
+        scrollToAdmissionsEnquiry(behavior)
+        import('aos')
+          .then((AOS) => AOS.default.refresh())
+          .catch(() => {})
+      }
+
+      rafId = requestAnimationFrame(() => performScroll())
+
+      if (typeof ResizeObserver !== 'undefined') {
+        observer = new ResizeObserver(() => {
+          if (!cancelledByUser) {
+            scrollToAdmissionsEnquiry('auto')
+          }
+        })
+        observer.observe(document.body)
+      }
+
+      stopTimer = setTimeout(() => {
+        observer?.disconnect()
+        observer = null
+      }, 3000)
+    }
+
+    alignToEnquiry('auto')
+
+    const onHashChange = () => alignToEnquiry('smooth')
+    window.addEventListener('hashchange', onHashChange)
+    window.addEventListener('wheel', stopRealigning, { passive: true })
+    window.addEventListener('touchstart', stopRealigning, { passive: true })
+    window.addEventListener('keydown', stopRealigning)
+
+    return () => {
+      stopRealigning()
+      window.removeEventListener('hashchange', onHashChange)
+      window.removeEventListener('wheel', stopRealigning)
+      window.removeEventListener('touchstart', stopRealigning)
+      window.removeEventListener('keydown', stopRealigning)
     }
   }, [])
   const [backendMessage, setBackendMessage] = useState('')
@@ -372,13 +454,13 @@ export default function AdmissionsCTA({ variant = 'dark' }: AdmissionsCTAProps) 
     <section
       id="contact"
       className={`relative ${isWhite ? 'bg-white text-slate-800' : 'bg-[#030d1d] text-white'
-        } py-[50px] overflow-x-clip scroll-mt-24`}
+        } py-[50px] overflow-x-clip scroll-mt-32`}
     >
-      <span id="enquire" className="absolute -top-24" />
-      <span id="admissions" className="absolute -top-24" />
-      <span id="enquiry-form" className="absolute -top-24" />
-      <span id="enquiry" className="absolute -top-24" />
-      <span id="enquire-now" className="absolute -top-24" />
+      <span id="enquire" className="block h-0 w-0 scroll-mt-32" aria-hidden="true" />
+      <span id="admissions" className="block h-0 w-0 scroll-mt-32" aria-hidden="true" />
+      <span id="enquiry-form" className="block h-0 w-0 scroll-mt-32" aria-hidden="true" />
+      <span id="enquiry" className="block h-0 w-0 scroll-mt-32" aria-hidden="true" />
+      <span id="enquire-now" className="block h-0 w-0 scroll-mt-32" aria-hidden="true" />
 
       {/* Campus Background Image with Dark Black Overlay (only in dark mode) */}
       {!isWhite && (
@@ -552,7 +634,7 @@ export default function AdmissionsCTA({ variant = 'dark' }: AdmissionsCTAProps) 
           </div>
 
           {/* Right Column: Enquiry Form Container */}
-          <div className="lg:col-span-6" data-aos="fade-left">
+          <div id="enquiry-form-card" className="lg:col-span-6 scroll-mt-32" data-aos="fade-left">
             <Card
               className={`${isWhite
                 ? 'bg-white border border-slate-200/90 shadow-xl text-slate-900'

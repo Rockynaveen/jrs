@@ -2,7 +2,7 @@
 
 import React from 'react'
 import { Globe } from 'lucide-react'
-import { resolveContactSocialLinks } from '@/lib/utils'
+import { resolveContactSocialLinks } from '@/lib/social'
 import type { ContactDetailsData, ContactSocialLink } from '@/types/home.types'
 
 type SocialPlatformKey =

@@ -13,7 +13,8 @@ import {
 import { getContactDetails, getAdmissionBrochure } from '@/services/home.service'
 import { useDeferredActivation } from '@/hooks'
 import { API_BASE_URL } from '@/lib/axios'
-import { resolveAdmissionBrochureUrl, openExternalPdf, resolveContactSocialLinks } from '@/lib/utils'
+import { resolveAdmissionBrochureUrl, openExternalPdf } from '@/lib/utils'
+import { resolveContactSocialLinks } from '@/lib/social'
 import SocialLinks from '@/components/common/SocialLinks'
 import type { ContactDetailsData, AdmissionBrochureData } from '@/types/home.types'
 
@@ -134,11 +135,11 @@ export default function Footer() {
     },
     {
       name: 'Enquire Now',
-      href: '/admissions#enquiry-form',
+      href: '/admissions/#enquiry-form',
     },
     {
       name: 'Online Enquiry',
-      href: '/admissions#enquiry-form',
+      href: '/admissions/#enquiry-form',
     },
   ]
 

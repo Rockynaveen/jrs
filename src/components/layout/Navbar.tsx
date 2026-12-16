@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useMemo, useRef } from 'react'
 import Link from 'next/link'
+import { usePathname } from 'next/navigation'
 import {
   Menu,
   X,
@@ -18,7 +19,9 @@ import {
 } from 'lucide-react'
 import { getTopBar, getAdmissionBrochure, getContactDetails } from '@/services/home.service'
 import { API_BASE_URL } from '@/lib/axios'
-import { resolveAdmissionBrochureUrl, openExternalPdf, resolveContactSocialLinks } from '@/lib/utils'
+import { resolveAdmissionBrochureUrl, openExternalPdf } from '@/lib/utils'
+import { resolveContactSocialLinks } from '@/lib/social'
+import { scrollToAdmissionsEnquiry } from '@/lib/scroll'
 import SocialLinks from '@/components/common/SocialLinks'
 import type { TopBarData, TopBarPhone, ContactDetailsData } from '@/types/home.types'
 
@@ -69,6 +72,7 @@ interface NavbarProps {
 }
 
 export default function Navbar({ activePage = 'home' }: NavbarProps) {
+  const pathname = usePathname()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [openMobileDropdown, setOpenMobileDropdown] = useState<string | null>(null)
   const [openMobileSubDropdown, setOpenMobileSubDropdown] = useState<string | null>(null)
@@ -179,6 +183,17 @@ export default function Navbar({ activePage = 'home' }: NavbarProps) {
       isMounted = false
     }
   }, [])
+
+  const handleEnquireClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    setMobileMenuOpen(false)
+    if (pathname === '/admissions' || pathname === '/admissions/') {
+      e.preventDefault()
+      if (window.location.hash !== '#enquiry-form') {
+        window.history.replaceState(null, '', '/admissions/#enquiry-form')
+      }
+      scrollToAdmissionsEnquiry('smooth')
+    }
+  }
 
   // Primary array: phones; fallback to [phone, phone_2]; filter out empty/invalid entries
   const validPhones = useMemo(() => {
@@ -516,7 +531,8 @@ export default function Navbar({ activePage = 'home' }: NavbarProps) {
             {/* Right Side Actions: Enquire CTA & Mobile Toggle Button */}
             <div className="flex items-center gap-2 sm:gap-3 shrink-0">
               <Link
-                href="/admissions#enquiry-form"
+                href="/admissions/#enquiry-form"
+                onClick={handleEnquireClick}
                 className="inline-flex items-center justify-center px-3 py-1.5 sm:px-4 sm:py-2 xl:px-5 xl:py-2.5 rounded-full text-xs sm:text-[13px] xl:text-sm font-semibold text-white bg-[#dc2626] hover:bg-[#b91c1c] active:scale-95 shadow-md shadow-red-500/20 transition-all duration-200 whitespace-nowrap"
               >
                 Enquire Now
@@ -672,8 +688,8 @@ export default function Navbar({ activePage = 'home' }: NavbarProps) {
             })}
             <div className="pt-2">
               <Link
-                href="/admissions#enquiry-form"
-                onClick={() => setMobileMenuOpen(false)}
+                href="/admissions/#enquiry-form"
+                onClick={handleEnquireClick}
                 className="w-full text-center block px-6 py-2.5 rounded-full text-sm font-semibold text-white bg-[#dc2626] hover:bg-[#b91c1c] shadow-md shadow-red-500/20"
               >
                 Enquire Now
