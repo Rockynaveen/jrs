@@ -1,14 +1,45 @@
 'use client'
 
-import React, { useState, useEffect, useCallback } from 'react'
+import React, { useState, useEffect, useCallback, useMemo } from 'react'
 import Link from 'next/link'
 import { getAbout } from '@/services/home.service'
+import { API_BASE_URL } from '@/lib/axios'
+import { resolveBackendImageUrl } from '@/lib/utils'
 import type { AboutData } from '@/types/home.types'
-
-const ABOUT_YOUTUBE_EMBED_URL = 'https://www.youtube.com/embed/V0bKrU8_XFY?rel=0&modestbranding=1'
 
 interface AboutSectionProps {
   variant?: 'home' | 'about'
+}
+
+function isAboutRecordActive(data?: AboutData | null): boolean {
+  if (!data) return false
+  return data.is_active === true || data.is_active === 1 || data.is_active === '1'
+}
+
+function resolveAboutVideo(about: AboutData | null): { isEmbed: boolean; src: string } | null {
+  if (!about) return null
+
+  const raw =
+    about.youtube_embed_url?.trim() ||
+    about.video_full_url?.trim() ||
+    about.video_url?.trim() ||
+    ''
+  if (!raw) return null
+
+  const ytMatch = raw.match(
+    /(?:youtube\.com\/(?:embed\/|watch\?(?:.*&)?v=|shorts\/|live\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/
+  )
+  if (ytMatch?.[1]) {
+    const id = ytMatch[1]
+    return {
+      isEmbed: true,
+      src: `https://www.youtube.com/embed/${id}?autoplay=1&mute=1&loop=1&playlist=${id}&rel=0&modestbranding=1&playsinline=1`,
+    }
+  }
+
+  const resolved = resolveBackendImageUrl(raw, API_BASE_URL, '')
+  if (!resolved) return null
+  return { isEmbed: Boolean(about.is_external_video), src: resolved }
 }
 
 export default function AboutSection({ variant = 'home' }: AboutSectionProps) {
@@ -21,14 +52,12 @@ export default function AboutSection({ variant = 'home' }: AboutSectionProps) {
     setError(null)
     try {
       const response = await getAbout()
-      const data = response?.data
-      const isActive =
-        data &&
-        (data.is_active === true ||
-          (data.is_active as any) === 1 ||
-          (data.is_active as any) === '1')
+      const rawData = response?.data
+      const data = Array.isArray(rawData)
+        ? rawData.find((item) => isAboutRecordActive(item)) ?? null
+        : rawData ?? null
 
-      if (isActive && data) {
+      if (response?.success !== false && data && isAboutRecordActive(data)) {
         setAbout(data)
       } else {
         setAbout(null)
@@ -56,6 +85,8 @@ export default function AboutSection({ variant = 'home' }: AboutSectionProps) {
         .catch(() => {})
     }
   }, [about])
+
+  const videoSource = useMemo(() => resolveAboutVideo(about), [about])
 
   const sectionId = variant === 'about' ? 'our-story' : 'about'
   const sectionPadding = variant === 'about' ? 'py-[50px]' : 'py-10'
@@ -93,66 +124,93 @@ export default function AboutSection({ variant = 'home' }: AboutSectionProps) {
   }
 
   // Hide section if error or if not active
-  if (error || !about || !about.is_active) {
+  if (error || !about || !isAboutRecordActive(about)) {
     return null
   }
+
+  const tagline = about.tagline?.trim() || ''
+  const title = about.title?.trim() || ''
+  const titleHighlight = about.title_highlight?.trim() || ''
+  const descriptionP1 = about.description_p1?.trim() || ''
+  const descriptionP2 = about.description_p2?.trim() || ''
+  const videoTitle = [title, titleHighlight].filter(Boolean).join(' ') || tagline || 'Video'
 
   return (
     <section id={sectionId} className={`${sectionPadding} bg-white overflow-hidden`}>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-stretch">
-          
-          {/* Left Column: Embedded About Us Video aligned to full height up to ABOUT JRS */}
-          <div className="lg:col-span-6 flex">
-            <div className="relative aspect-video lg:aspect-auto w-full lg:h-full lg:min-h-[340px] overflow-hidden bg-black shadow-md rounded-2xl border border-slate-200/80">
-              <iframe
-                src={ABOUT_YOUTUBE_EMBED_URL}
-                title={about.video_title || about.title || 'JRS International School Video'}
-                className="absolute inset-0 w-full h-full border-0"
-                loading="lazy"
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                allowFullScreen
-              />
-            </div>
-          </div>
-
-          {/* Right Column: Standardized typography & theme styling */}
-          <div className="lg:col-span-6 space-y-5 lg:pl-4">
-            <div>
-              {/* Eyebrow: Tagline */}
-              <div className="flex items-center gap-2.5 mb-2.5">
-                <span className="w-8 h-[2px] bg-[#031c3f]" />
-                <span className="text-xs sm:text-[13px] font-bold uppercase tracking-wider text-[#031c3f]">
-                  {about.tagline || 'ABOUT JRS'}
-                </span>
-                <span className="w-8 h-[2px] bg-[#031c3f]" />
-              </div>
-
-              {/* Main Heading: title + title_highlight */}
-              <h2
-                style={{ lineHeight: '50px' }}
-                className="text-2xl sm:text-3xl md:text-4xl lg:text-[40px] font-bold text-[#031c3f] tracking-tight leading-[50px] sm:leading-[50px] lg:leading-[50px]"
-              >
-                {about.title}{' '}
-                {about.title_highlight && (
-                  <span className="text-[#e31e24]" style={{ lineHeight: 'inherit' }}>
-                    {about.title_highlight}
-                  </span>
+          {/* Left Column: Dynamic Video from /api/about */}
+          {videoSource && (
+            <div className="lg:col-span-6 flex">
+              <div className="relative aspect-video lg:aspect-auto w-full lg:h-full lg:min-h-[340px] overflow-hidden bg-black shadow-md rounded-2xl border border-slate-200/80">
+                {videoSource.isEmbed ? (
+                  <iframe
+                    src={videoSource.src}
+                    title={videoTitle}
+                    className="absolute inset-0 w-full h-full border-0"
+                    loading="lazy"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                    allowFullScreen
+                  />
+                ) : (
+                  <video
+                    src={videoSource.src}
+                    autoPlay
+                    muted
+                    loop
+                    playsInline
+                    controls
+                    className="absolute inset-0 w-full h-full object-cover"
+                  />
                 )}
-              </h2>
+              </div>
             </div>
+          )}
+
+          {/* Right Column: Dynamic Content from /api/about */}
+          <div className={`${videoSource ? 'lg:col-span-6 lg:pl-4' : 'lg:col-span-12'} space-y-5`}>
+            {(tagline || title || titleHighlight) && (
+              <div>
+                {/* Eyebrow: Tagline */}
+                {tagline && (
+                  <div className="flex items-center gap-2.5 mb-2.5">
+                    <span className="w-8 h-[2px] bg-[#031c3f]" />
+                    <span className="text-xs sm:text-[13px] font-bold uppercase tracking-wider text-[#031c3f]">
+                      {tagline}
+                    </span>
+                    <span className="w-8 h-[2px] bg-[#031c3f]" />
+                  </div>
+                )}
+
+                {/* Main Heading: title + title_highlight */}
+                {(title || titleHighlight) && (
+                  <h2
+                    style={{ lineHeight: '50px' }}
+                    className="text-2xl sm:text-3xl md:text-4xl lg:text-[40px] font-bold text-[#031c3f] tracking-tight leading-[50px] sm:leading-[50px] lg:leading-[50px]"
+                  >
+                    {title}
+                    {title && titleHighlight ? ' ' : ''}
+                    {titleHighlight && (
+                      <span className="text-[#e31e24]" style={{ lineHeight: 'inherit' }}>
+                        {titleHighlight}
+                      </span>
+                    )}
+                  </h2>
+                )}
+              </div>
+            )}
 
             {/* Paragraph 1 */}
-            {about.description_p1 && (
+            {descriptionP1 && (
               <p className={paragraphClass}>
-                {about.description_p1}
+                {descriptionP1}
               </p>
             )}
 
             {/* Paragraph 2 */}
-            {about.description_p2 && (
+            {descriptionP2 && (
               <p className={paragraphClass}>
-                {about.description_p2}
+                {descriptionP2}
               </p>
             )}
 
@@ -177,7 +235,6 @@ export default function AboutSection({ variant = 'home' }: AboutSectionProps) {
               )}
             </div>
           </div>
-
         </div>
       </div>
     </section>

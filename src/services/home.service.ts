@@ -509,7 +509,14 @@ export const getFacilities = async (): Promise<FacilitiesApiResponse> => {
 
 // Get About
 export const getAbout = async (): Promise<AboutApiResponse> => {
-  return cachedGet<AboutApiResponse>(apiConfig.home.about);
+  try {
+    return await cachedGet<AboutApiResponse>(apiConfig.home.about);
+  } catch (error: any) {
+    if (error?.response?.status === 404) {
+      return error.response?.data || { success: false, data: null };
+    }
+    throw error;
+  }
 };
 
 // Get Vision & Mission

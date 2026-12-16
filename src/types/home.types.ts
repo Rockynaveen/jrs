@@ -292,22 +292,25 @@ export interface FacilitiesApiResponse {
 }
 
 export interface AboutData {
+  id?: number
   tagline?: string | null
   title?: string | null
   title_highlight?: string | null
   description_p1?: string | null
   description_p2?: string | null
-  image_1_url?: string | null
-  image_2_url?: string | null
-  video_title?: string | null
   video_url?: string | null
-  is_active: boolean
+  video_full_url?: string | null
+  is_external_video?: boolean
+  youtube_embed_url?: string | null
+  is_active: boolean | number | string
+  created_at?: string
+  updated_at?: string
 }
 
 export interface AboutApiResponse {
   success: boolean
   message?: string
-  data: AboutData | null
+  data: AboutData | AboutData[] | null
 }
 
 export interface VisionMissionItem {
@@ -606,6 +609,14 @@ export interface CareerHowToApplyApiResponse {
   data: CareerHowToApplyData | null
 }
 
+export interface ContactSocialLink {
+  platform: string
+  icon?: string | null
+  url: string
+  sort_order?: number
+  is_active?: boolean | number | string
+}
+
 export interface ContactDetailsData {
   id: number
   address: string
@@ -618,6 +629,7 @@ export interface ContactDetailsData {
   twitter_url?: string | null
   youtube_url?: string | null
   linkedin_url?: string | null
+  social_links?: ContactSocialLink[]
   created_at?: string
   updated_at?: string
 }
