@@ -10,6 +10,13 @@ import { API_BASE_URL } from '@/services/api'
 import { resolveBackendImageUrl, slugifyText, parseStringList } from '@/lib/utils'
 import type { AcademicJourneyItem } from '@/types/home.types'
 
+const DEDICATED_ROUTE_SLUGS = new Set([
+  'pre-primary-programme',
+  'young-buddies',
+  'butterflies-programme',
+  'honey-bees-programme',
+])
+
 // Helper to render icon supporting Bootstrap icons, FontAwesome, or Lucide icons
 function renderIcon(icon?: string | null) {
   if (!icon || typeof icon !== 'string' || !icon.trim()) {
@@ -178,7 +185,10 @@ export default function AcademicsJourney() {
           {!isLoading && !error && displayJourneys.length > 0 && (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 items-stretch">
               {displayJourneys.map((item, index) => {
-                const slug = item.slug || slugifyText(item.title) || 'detail'
+                const slug = slugifyText(item.slug || item.title) || 'detail'
+                const detailHref = DEDICATED_ROUTE_SLUGS.has(slug)
+                  ? `/academics/${slug}/?id=${item.id}`
+                  : `/academics/detail/?id=${item.id}`
                 const imgUrl = resolveBackendImageUrl(
                   item.image_path || item.image_url,
                   API_BASE_URL
@@ -191,7 +201,7 @@ export default function AcademicsJourney() {
                 return (
                   <Link
                     key={item.id}
-                    href={`/academics/${slug}?id=${item.id}`}
+                    href={detailHref}
                     data-aos="fade-up"
                     data-aos-delay={index * 80}
                     className="bg-white rounded-2xl sm:rounded-3xl overflow-hidden border border-slate-200/80 shadow-xs hover:shadow-lg transition-all duration-300 flex flex-col h-full group hover:-translate-y-1 cursor-pointer"

@@ -64,9 +64,19 @@ export function getFacilitySlug(title?: string | null): string {
   return slugifyText(title) || 'detail'
 }
 
+const KNOWN_FACILITY_SLUGS = new Set([
+  'smart-classrooms',
+  'science-computer-labs',
+  'cognospace',
+  'library',
+  'sports-facilities',
+  'transport',
+])
+
 export function getFacilityHref(facility: { id: number; title?: string | null }): string {
   const slug = getFacilitySlug(facility.title)
-  return `/facilities/${slug}?id=${facility.id}`
+  const routeSlug = KNOWN_FACILITY_SLUGS.has(slug) ? slug : 'detail'
+  return `/facilities/${routeSlug}/?id=${facility.id}`
 }
 
 export function resolveAdmissionBrochureUrl(

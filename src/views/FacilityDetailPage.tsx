@@ -206,6 +206,9 @@ export default function FacilityDetailPage({
   const [queryId, setQueryId] = useState<string | null>(
     propFacilityId !== undefined && propFacilityId !== null ? String(propFacilityId) : null
   )
+  const [hasResolvedQuery, setHasResolvedQuery] = useState<boolean>(
+    propFacilityId !== undefined && propFacilityId !== null
+  )
   const [facilities, setFacilities] = useState<FacilityData[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -215,14 +218,24 @@ export default function FacilityDetailPage({
 
   // Read ?id= query parameter cleanly on client
   useEffect(() => {
-    if (typeof window !== 'undefined') {
+    if (typeof window === 'undefined') return
+
+    const syncQueryId = () => {
       const searchParams = new URLSearchParams(window.location.search)
       const idFromUrl = searchParams.get('id')
-      if (idFromUrl) {
-        setQueryId(idFromUrl)
-      }
+      setQueryId(
+        idFromUrl ||
+          (propFacilityId !== undefined && propFacilityId !== null
+            ? String(propFacilityId)
+            : null)
+      )
+      setHasResolvedQuery(true)
     }
-  }, [])
+
+    syncQueryId()
+    window.addEventListener('popstate', syncQueryId)
+    return () => window.removeEventListener('popstate', syncQueryId)
+  }, [propFacilityId])
 
   const fetchFacilitiesData = useCallback(async () => {
     setIsLoading(true)
@@ -257,7 +270,7 @@ export default function FacilityDetailPage({
   const resolvedSlug = propSlug || (typeof params?.slug === 'string' ? params.slug : undefined)
 
   const facility = useMemo(() => {
-    if (activeFacilities.length === 0) return null
+    if (activeFacilities.length === 0 || !hasResolvedQuery) return null
 
     // 1. Identify by ID first
     if (queryId) {
@@ -282,7 +295,7 @@ export default function FacilityDetailPage({
     }
 
     return null
-  }, [activeFacilities, queryId, resolvedSlug])
+  }, [activeFacilities, hasResolvedQuery, queryId, resolvedSlug])
 
   const facilitySlug = useMemo(
     () => (facility ? getFacilitySlug(facility.title) : resolvedSlug || ''),
@@ -358,7 +371,7 @@ export default function FacilityDetailPage({
       {/* 2. Main Content Container */}
       <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 sm:pt-10 pb-16 sm:pb-24">
         {/* Loading State */}
-        {isLoading && (
+        {(isLoading || !hasResolvedQuery) && (
           <div className="animate-pulse space-y-10">
             <div className="text-center max-w-3xl mx-auto space-y-4">
               <div className="w-14 h-14 rounded-2xl bg-slate-200 mx-auto" />
@@ -381,7 +394,7 @@ export default function FacilityDetailPage({
         )}
 
         {/* Error State */}
-        {!isLoading && error && (
+        {!isLoading && hasResolvedQuery && error && (
           <div
             className="max-w-lg mx-auto text-center p-8 rounded-3xl bg-red-50/70 border border-red-100 my-10"
             role="alert"
@@ -412,7 +425,7 @@ export default function FacilityDetailPage({
         )}
 
         {/* Empty / Not Found State */}
-        {!isLoading && !error && !facility && (
+        {!isLoading && hasResolvedQuery && !error && !facility && (
           <div className="max-w-lg mx-auto text-center p-8 rounded-3xl bg-slate-50 border border-slate-200/80 my-10">
             <div className="w-12 h-12 rounded-full bg-blue-50 text-[#031c3f] flex items-center justify-center mx-auto mb-3">
               <Building2 className="w-6 h-6" />

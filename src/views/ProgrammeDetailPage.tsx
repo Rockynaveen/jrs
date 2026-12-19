@@ -72,6 +72,9 @@ export default function ProgrammeDetailPage({ slug: propSlug, journeyId: propJou
   const [queryId, setQueryId] = useState<string | null>(
     propJourneyId !== undefined && propJourneyId !== null ? String(propJourneyId) : null
   )
+  const [hasResolvedQuery, setHasResolvedQuery] = useState<boolean>(
+    propJourneyId !== undefined && propJourneyId !== null
+  )
   const [journeys, setJourneys] = useState<AcademicJourneyItem[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -87,14 +90,22 @@ export default function ProgrammeDetailPage({ slug: propSlug, journeyId: propJou
 
   // Read ?id= query parameter on client without Suspense bailout in static export
   useEffect(() => {
-    if (typeof window !== 'undefined') {
+    if (typeof window === 'undefined') return
+
+    const syncQueryId = () => {
       const searchParams = new URLSearchParams(window.location.search)
       const idFromUrl = searchParams.get('id')
-      if (idFromUrl) {
-        setQueryId(idFromUrl)
-      }
+      setQueryId(
+        idFromUrl ||
+          (propJourneyId !== undefined && propJourneyId !== null ? String(propJourneyId) : null)
+      )
+      setHasResolvedQuery(true)
     }
-  }, [])
+
+    syncQueryId()
+    window.addEventListener('popstate', syncQueryId)
+    return () => window.removeEventListener('popstate', syncQueryId)
+  }, [propJourneyId])
 
   const fetchJourneysData = useCallback(async () => {
     setIsLoading(true)
@@ -129,7 +140,7 @@ export default function ProgrammeDetailPage({ slug: propSlug, journeyId: propJou
   const resolvedSlug = propSlug || (typeof params?.slug === 'string' ? params.slug : undefined)
 
   const selectedJourney = useMemo(() => {
-    if (activeJourneys.length === 0) return null
+    if (activeJourneys.length === 0 || !hasResolvedQuery) return null
 
     // 1. Prefer exact ID match when ID is provided (query param ?id= or prop)
     if (queryId) {
@@ -153,7 +164,7 @@ export default function ProgrammeDetailPage({ slug: propSlug, journeyId: propJou
     }
 
     return null
-  }, [activeJourneys, queryId, resolvedSlug])
+  }, [activeJourneys, hasResolvedQuery, queryId, resolvedSlug])
 
   useEffect(() => {
     if (selectedJourney) {
@@ -190,7 +201,7 @@ export default function ProgrammeDetailPage({ slug: propSlug, journeyId: propJou
 
       <main className="flex-1">
         {/* Loading State */}
-        {isLoading && (
+        {(isLoading || !hasResolvedQuery) && (
           <div className="animate-pulse">
             <div className="h-[55vh] min-h-[380px] bg-[#031c3f]/90 flex items-center justify-center px-4">
               <div className="max-w-3xl w-full space-y-4 text-center">
@@ -221,7 +232,7 @@ export default function ProgrammeDetailPage({ slug: propSlug, journeyId: propJou
         )}
 
         {/* Error State */}
-        {!isLoading && error && (
+        {!isLoading && hasResolvedQuery && error && (
           <section className="py-24 px-4 bg-white">
             <div
               className="max-w-lg mx-auto text-center p-8 rounded-3xl bg-red-50/70 border border-red-100"
@@ -254,7 +265,7 @@ export default function ProgrammeDetailPage({ slug: propSlug, journeyId: propJou
         )}
 
         {/* Empty / Not Found State */}
-        {!isLoading && !error && !selectedJourney && (
+        {!isLoading && hasResolvedQuery && !error && !selectedJourney && (
           <section className="py-24 px-4 bg-white">
             <div className="max-w-lg mx-auto text-center p-8 rounded-3xl bg-slate-50 border border-slate-200/80">
               <div className="w-12 h-12 rounded-full bg-blue-50 text-[#031c3f] flex items-center justify-center mx-auto mb-3">

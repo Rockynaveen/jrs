@@ -5,6 +5,7 @@ import AOS from 'aos'
 import Navbar from '@/components/layout/Navbar'
 import AcademicsHero from '@/components/sections/academics/AcademicsHero'
 import AcademicsJourney from '@/components/sections/academics/AcademicsJourney'
+import AcademicsCoursesOffered from '@/components/sections/academics/AcademicsCoursesOffered'
 import Footer from '@/components/layout/Footer'
 
 export default function AcademicsPage() {
@@ -26,7 +27,10 @@ export default function AcademicsPage() {
         {/* 2. Academics Hero Section (Curved Navy Banner, Microscope Photo, Breadcrumb, Titles) */}
         <AcademicsHero />
 
-        {/* 3. Academic Journey Section (Learning Beyond Textbooks Cards) */}
+        {/* 3. Courses Offered & Intermediate Streams Showcase */}
+        <AcademicsCoursesOffered />
+
+        {/* 4. Academic Journey Section (Learning Beyond Textbooks Cards) */}
         <AcademicsJourney />
       </main>
 

@@ -177,10 +177,10 @@ export default function EventsSection() {
                         <Link
                           href={
                             event.linked_tab?.slug
-                              ? `/events?category=${encodeURIComponent(event.linked_tab.slug)}`
+                              ? `/events/?category=${encodeURIComponent(event.linked_tab.slug)}`
                               : event.event_tab_id
-                                ? `/events?tab_id=${event.event_tab_id}`
-                                : '/events'
+                                ? `/events/?tab_id=${event.event_tab_id}`
+                                : '/events/'
                           }
                           className="inline-flex items-center gap-1.5 text-xs sm:text-[13px] font-semibold text-[#e31e24] hover:text-[#b91c1c] transition-colors group/link cursor-pointer"
                         >
