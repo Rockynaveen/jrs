@@ -60,6 +60,7 @@ interface NavbarProps {
   | 'academics'
   | 'admissions'
   | 'beyond'
+  | 'ncc'
   | 'facilities'
   | 'gallery'
   | 'media'
@@ -259,7 +260,15 @@ export default function Navbar({ activePage = 'home' }: NavbarProps) {
         },
       ],
     },
-    { name: 'Beyond Classroom', href: '/beyond', id: 'beyond' },
+    {
+      name: 'Beyond Classroom',
+      href: '/beyond',
+      id: 'beyond',
+      dropdown: [
+        { name: 'Beyond Classroom', href: '/beyond' },
+        { name: 'NCC', href: '/beyond/ncc' },
+      ],
+    },
     { name: 'Amenities', href: '/facilities', id: 'facilities' },
     {
       name: 'Gallery',
@@ -425,6 +434,7 @@ export default function Navbar({ activePage = 'home' }: NavbarProps) {
                       activePage === 'educational-society' ||
                       activePage === 'school-management-committee' ||
                       activePage === 'certificates')) ||
+                  (link.id === 'beyond' && activePage === 'ncc') ||
                   (link.id === 'gallery' &&
                     (activePage === 'gallery' ||
                       activePage === 'media' ||
@@ -562,6 +572,7 @@ export default function Navbar({ activePage = 'home' }: NavbarProps) {
                     activePage === 'educational-society' ||
                     activePage === 'school-management-committee' ||
                     activePage === 'certificates')) ||
+                (link.id === 'beyond' && activePage === 'ncc') ||
                 (link.id === 'gallery' &&
                   (activePage === 'gallery' ||
                     activePage === 'media' ||

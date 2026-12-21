@@ -15,6 +15,7 @@ interface MainLayoutProps {
     | 'academics'
     | 'admissions'
     | 'beyond'
+    | 'ncc'
     | 'facilities'
     | 'gallery'
     | 'media'

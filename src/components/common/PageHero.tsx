@@ -42,6 +42,7 @@ export interface PageHeroProps {
   descriptionClassName?: string
   descriptionStyle?: React.CSSProperties
   className?: string
+  cornerBadge?: React.ReactNode
   children?: React.ReactNode
   renderChildren?: (banner: BreadcrumbBannerItem | null, isLoading: boolean) => React.ReactNode
 }
@@ -63,6 +64,7 @@ export default function PageHero({
   className,
   titleClassName,
   titleStyle,
+  cornerBadge,
   children,
   renderChildren,
 }: PageHeroProps) {
@@ -106,11 +108,21 @@ export default function PageHero({
   const resolvedTitle = title ?? banner?.title ?? (isBannerLoading ? '' : fallbackTitle ?? '')
   const resolvedHighlight =
     titleHighlight ?? banner?.highlighted_title ?? (isBannerLoading ? '' : fallbackTitleHighlight ?? '')
-  const resolvedRawImage = imageSrc || banner?.background_image || ''
-  const resolvedImageUrl = useMemo(
-    () => resolveBackendImageUrl(resolvedRawImage, API_BASE_URL, ''),
-    [resolvedRawImage]
-  )
+  const resolvedImageUrl = useMemo(() => {
+    const raw = imageSrc?.trim()
+    if (raw) {
+      if (raw.startsWith('/') || raw.startsWith('http://') || raw.startsWith('https://')) {
+        return raw
+      }
+      return resolveBackendImageUrl(raw, API_BASE_URL, '')
+    }
+    return resolveBackendImageUrl(banner?.background_image, API_BASE_URL, '')
+  }, [imageSrc, banner?.background_image])
+
+  useEffect(() => {
+    setImgError(false)
+  }, [resolvedImageUrl])
+
   const resolvedAlt =
     imageAlt || banner?.page_name || `${resolvedTitle} ${resolvedHighlight}`.trim() || 'JRS International School'
 
@@ -266,6 +278,8 @@ export default function PageHero({
           </div>
         )}
       </div>
+
+      {cornerBadge}
 
       {/* Hero Statistics Bar Slot: Layered inside relative hero section */}
       {renderChildren ? renderChildren(banner, isBannerLoading) : children}
