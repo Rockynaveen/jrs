@@ -88,7 +88,7 @@ export function resolveAdmissionBrochureUrl(
   baseUrl: string = DEFAULT_BACKEND_URL
 ): string {
   if (!brochure || !brochure.is_active) return ''
-  const rawUrl = brochure.brochure_link?.trim() || brochure.pdf_path?.trim() || ''
+  const rawUrl = brochure.pdf_path?.trim() || brochure.brochure_link?.trim() || ''
   if (!rawUrl) return ''
   const resolved = resolveBackendImageUrl(rawUrl, baseUrl, '')
   if (!resolved) return ''
