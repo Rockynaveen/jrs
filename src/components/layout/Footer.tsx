@@ -137,10 +137,6 @@ export default function Footer() {
       name: 'Enquire Now',
       href: '/admissions/#enquiry-form',
     },
-    {
-      name: 'Online Enquiry',
-      href: '/admissions/#enquiry-form',
-    },
   ]
 
   return (
@@ -404,11 +400,10 @@ export default function Footer() {
       <button
         onClick={scrollToTop}
         aria-label="Scroll to top"
-        className={`fixed bottom-[148px] right-[25px] sm:bottom-[168px] sm:right-[32px] z-40 w-10 h-10 rounded-full bg-[#031c3f] hover:bg-[#02132d] text-white flex items-center justify-center shadow-2xl border border-white/20 transition-all duration-300 hover:scale-110 active:scale-95 cursor-pointer ${
-          showScrollTop
+        className={`fixed bottom-[148px] right-[25px] sm:bottom-[168px] sm:right-[32px] z-40 w-10 h-10 rounded-full bg-[#031c3f] hover:bg-[#02132d] text-white flex items-center justify-center shadow-2xl border border-white/20 transition-all duration-300 hover:scale-110 active:scale-95 cursor-pointer ${showScrollTop
             ? 'opacity-100 translate-y-0 pointer-events-auto'
             : 'opacity-0 translate-y-4 pointer-events-none'
-        }`}
+          }`}
       >
         <ChevronUp className="w-5 h-5 stroke-[2.5]" />
       </button>
