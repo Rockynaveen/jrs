@@ -69,8 +69,8 @@ const TRAINING_HIGHLIGHTS = [
   {
     icon: Leaf,
     title: 'Social Service & Community Work',
-    image: '/images/ncc/ncc-1.jpg',
-    imagePosition: 'object-top',
+    image: '/images/ncc/ncc-6.jpg',
+    imagePosition: 'object-[center_20%]',
   },
 ]
 
@@ -110,10 +110,15 @@ const NCC_ACTIVITIES: {
     title: 'Cadet Oath & Salutation',
     imagePosition: 'object-[center_20%]',
   },
+  {
+    src: '/images/ncc/ncc-6.jpg',
+    alt: 'NCC cadets saluting the commanding officer during parade inspection',
+    title: 'Parade Inspection & Officer Salute',
+    imagePosition: 'object-[center_20%]',
+  },
 ]
 
 export default function NccPage() {
-  const [startOffset, setStartOffset] = useState(0)
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null)
 
   useEffect(() => {
@@ -147,11 +152,6 @@ export default function NccPage() {
       window.removeEventListener('keydown', handleKeyDown)
     }
   }, [lightboxIndex])
-
-  const orderedActivities = NCC_ACTIVITIES.slice(0, 4).map((_, i) => {
-    const realIndex = (i + startOffset) % NCC_ACTIVITIES.length
-    return { ...NCC_ACTIVITIES[realIndex], realIndex }
-  })
 
   const activePhoto = lightboxIndex !== null ? NCC_ACTIVITIES[lightboxIndex] : null
 
@@ -327,9 +327,9 @@ export default function NccPage() {
         </section>
 
         {/* 3. Glimpses of NCC Activities */}
-        <section className="py-10 sm:py-12 bg-white">
+        <section className="py-10 sm:py-14 bg-[#f8fafc]">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="flex items-center justify-between gap-4 mb-6">
+            <div className="mb-7 sm:mb-8">
               <div
                 role="heading"
                 aria-level={2}
@@ -337,48 +337,25 @@ export default function NccPage() {
               >
                 Glimpses of <span className="text-[#e31e24]">NCC Activities</span>
               </div>
-
-              <div className="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setStartOffset(
-                      (prev) => (prev - 1 + NCC_ACTIVITIES.length) % NCC_ACTIVITIES.length
-                    )
-                  }
-                  aria-label="Previous NCC activity photo"
-                  className="w-8 h-8 rounded-full border border-slate-300 bg-white hover:bg-[#031c3f] hover:text-white hover:border-[#031c3f] text-slate-600 flex items-center justify-center transition-colors cursor-pointer"
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setStartOffset((prev) => (prev + 1) % NCC_ACTIVITIES.length)
-                  }
-                  aria-label="Next NCC activity photo"
-                  className="w-8 h-8 rounded-full border border-slate-300 bg-white hover:bg-[#031c3f] hover:text-white hover:border-[#031c3f] text-slate-600 flex items-center justify-center transition-colors cursor-pointer"
-                >
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-              </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              {orderedActivities.map((item) => (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
+              {NCC_ACTIVITIES.map((item, idx) => (
                 <button
                   key={item.src}
                   type="button"
-                  onClick={() => setLightboxIndex(item.realIndex)}
-                  className="group relative aspect-[16/10] rounded-2xl overflow-hidden border border-slate-200/90 bg-slate-900 shadow-xs hover:shadow-lg transition-all duration-300 cursor-pointer"
+                  onClick={() => setLightboxIndex(idx)}
+                  className="group bg-white rounded-xl sm:rounded-2xl p-2.5 sm:p-3 border border-slate-200/80 shadow-[0_6px_20px_rgba(15,23,42,0.06)] hover:shadow-[0_14px_30px_rgba(15,23,42,0.12)] hover:-translate-y-0.5 transition-all duration-300 cursor-pointer text-left"
                 >
-                  <SchoolImage
-                    src={item.src}
-                    alt={item.alt}
-                    className={`w-full h-full object-cover ${item.imagePosition || 'object-center'} group-hover:scale-105 transition-transform duration-700`}
-                    fallbackText={item.title}
-                    fallbackBg="from-[#031c3f] to-[#0a2559]"
-                  />
+                  <div className="aspect-[16/10] w-full rounded-lg sm:rounded-xl overflow-hidden bg-slate-100">
+                    <SchoolImage
+                      src={item.src}
+                      alt={item.alt}
+                      className={`w-full h-full object-cover ${item.imagePosition || 'object-center'} group-hover:scale-105 transition-transform duration-500`}
+                      fallbackText={item.title}
+                      fallbackBg="from-[#031c3f] to-[#0a2559]"
+                    />
+                  </div>
                 </button>
               ))}
             </div>
