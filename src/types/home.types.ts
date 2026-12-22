@@ -897,3 +897,56 @@ export interface BreadcrumbBannersApiResponse {
   count?: number
   data: BreadcrumbBannerItem[]
 }
+
+export interface CoursesOfferedHeaderBlock {
+  heading?: string | null
+  badge?: string | null
+  icon?: string | null
+}
+
+export interface CoursesOfferedFeaturedBadge {
+  title?: string | null
+  subtitle?: string | null
+  icon?: string | null
+}
+
+export interface CoursesOfferedSettings {
+  title?: string | null
+  subtitle?: string | null
+  featured_badge?: CoursesOfferedFeaturedBadge | null
+  classes_header?: CoursesOfferedHeaderBlock | null
+  streams_header?: CoursesOfferedHeaderBlock | null
+  is_active?: boolean
+  updated_at?: string
+}
+
+export interface CourseOfferedItem {
+  id: number
+  type: 'class' | 'stream' | string
+  code?: string | null
+  title: string
+  subtitle?: string | null
+  image_path?: string | null
+  image_url?: string | null
+  sort_order?: number
+  is_active?: boolean
+  created_at?: string
+  updated_at?: string
+}
+
+export interface CoursesOfferedData {
+  settings?: CoursesOfferedSettings | null
+  classes?: CourseOfferedItem[]
+  streams?: CourseOfferedItem[]
+}
+
+export interface CoursesOfferedApiResponse {
+  success: boolean
+  message?: string
+  data: CoursesOfferedData | null
+  counts?: {
+    classes?: number
+    streams?: number
+    total?: number
+  }
+}

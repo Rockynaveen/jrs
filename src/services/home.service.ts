@@ -34,6 +34,7 @@ import type {
   SchoolManagementCommitteeMember,
   MandatoryDisclosureData,
   AcademicJourneysApiResponse,
+  CoursesOfferedApiResponse,
   TeachingOverviewData,
   CareerBenefitItem,
   CareerHowToApplyData,
@@ -598,6 +599,25 @@ export const getAcademicJourneys = async (): Promise<AcademicJourneysApiResponse
   }
 };
 
+// Get Courses Offered
+export const getCoursesOffered = async (): Promise<CoursesOfferedApiResponse> => {
+  try {
+    return await cachedGet<CoursesOfferedApiResponse>(apiConfig.home.coursesOffered, {
+      skipCache: true,
+    });
+  } catch (error: any) {
+    if (error?.response?.status === 404) {
+      return {
+        success: false,
+        message: 'Courses offered not found',
+        data: null,
+        counts: { classes: 0, streams: 0, total: 0 },
+      };
+    }
+    throw error;
+  }
+};
+
 // Get Teaching Overview
 export const getTeachingOverview = async (): Promise<TeachingOverviewData | null> => {
   try {
@@ -720,6 +740,7 @@ const homeService = {
   getSchoolManagementCommittee,
   getMandatoryDisclosure,
   getAcademicJourneys,
+  getCoursesOffered,
   getTeachingOverview,
   getCareerBenefits,
   getCareerHowToApply,
