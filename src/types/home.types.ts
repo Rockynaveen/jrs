@@ -950,3 +950,67 @@ export interface CoursesOfferedApiResponse {
     total?: number
   }
 }
+
+export interface NccFeatureItem {
+  icon?: string | null
+  title: string
+}
+
+export interface NccSectionData {
+  id: number
+  heading?: string | null
+  highlighted_heading?: string | null
+  description?: string | null
+  image_path?: string | null
+  image_url?: string | null
+  features?: NccFeatureItem[] | null
+  created_at?: string
+  updated_at?: string
+}
+
+export interface NccApiResponse {
+  success: boolean
+  message?: string
+  data: NccSectionData | null
+}
+
+export interface NccTrainingHighlightItem {
+  id: number
+  title: string
+  icon?: string | null
+  image_path?: string | null
+  image_url?: string | null
+  sort_order?: number
+  is_active?: boolean
+  created_at?: string
+  updated_at?: string
+}
+
+export interface NccTrainingHighlightsApiResponse {
+  success: boolean
+  message?: string
+  count?: number
+  data: NccTrainingHighlightItem[]
+}
+
+export interface NccActivityItem {
+  id: number
+  title?: string | null
+  caption?: string | null
+  alt?: string | null
+  description?: string | null
+  image_path?: string | null
+  image_url?: string | null
+  image_full_url?: string | null
+  sort_order?: number
+  is_active?: boolean
+  created_at?: string
+  updated_at?: string
+}
+
+export interface NccActivitiesApiResponse {
+  success: boolean
+  message?: string
+  count?: number
+  data: NccActivityItem[]
+}

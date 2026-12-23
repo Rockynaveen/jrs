@@ -17,6 +17,9 @@ export const apiConfig = {
     admissionProcess: '/api/admission-process',
     beyondClassrooms: '/api/beyond-classrooms',
     beyondClassroomCta: '/api/beyond-classroom-cta',
+    ncc: '/api/ncc',
+    nccTrainingHighlights: '/api/ncc-training-highlights',
+    nccActivities: '/api/ncc-activities',
     events: '/api/events',
     eventsPage: '/api/events-page',
     eventsPageBySlug: (slug: string) => `/api/events-page/${encodeURIComponent(slug)}`,
@@ -74,6 +77,9 @@ export const apiConfig = {
   videoGallery: '/api/video-gallery',
   campus360: '/api/360-campus',
   beyondClassroomCta: '/api/beyond-classroom-cta',
+  ncc: '/api/ncc',
+  nccTrainingHighlights: '/api/ncc-training-highlights',
+  nccActivities: '/api/ncc-activities',
   breadcrumbBanners: '/api/breadcrumb-banners',
 }
 

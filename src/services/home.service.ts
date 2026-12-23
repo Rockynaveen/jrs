@@ -21,6 +21,9 @@ import type {
   BeyondClassroomsApiResponse,
   BeyondClassroomResponse,
   BeyondClassroomCtaData,
+  NccApiResponse,
+  NccTrainingHighlightsApiResponse,
+  NccActivitiesApiResponse,
   EventsApiResponse,
   FacilitiesApiResponse,
   AboutApiResponse,
@@ -618,6 +621,62 @@ export const getCoursesOffered = async (): Promise<CoursesOfferedApiResponse> =>
   }
 };
 
+// Get NCC Section Data
+export const getNcc = async (): Promise<NccApiResponse> => {
+  try {
+    return await cachedGet<NccApiResponse>(apiConfig.home.ncc, {
+      skipCache: true,
+    });
+  } catch (error: any) {
+    if (error?.response?.status === 404) {
+      return {
+        success: false,
+        message: 'NCC section not found',
+        data: null,
+      };
+    }
+    throw error;
+  }
+};
+
+// Get NCC Training Highlights
+export const getNccTrainingHighlights = async (): Promise<NccTrainingHighlightsApiResponse> => {
+  try {
+    return await cachedGet<NccTrainingHighlightsApiResponse>(apiConfig.home.nccTrainingHighlights, {
+      skipCache: true,
+    });
+  } catch (error: any) {
+    if (error?.response?.status === 404) {
+      return {
+        success: false,
+        message: 'NCC training highlights not found',
+        count: 0,
+        data: [],
+      };
+    }
+    throw error;
+  }
+};
+
+// Get NCC Activities
+export const getNccActivities = async (): Promise<NccActivitiesApiResponse> => {
+  try {
+    return await cachedGet<NccActivitiesApiResponse>(apiConfig.home.nccActivities, {
+      skipCache: true,
+    });
+  } catch (error: any) {
+    if (error?.response?.status === 404) {
+      return {
+        success: false,
+        message: 'NCC activities not found',
+        count: 0,
+        data: [],
+      };
+    }
+    throw error;
+  }
+};
+
 // Get Teaching Overview
 export const getTeachingOverview = async (): Promise<TeachingOverviewData | null> => {
   try {
@@ -721,6 +780,9 @@ const homeService = {
   getAdmissionProcess,
   getBeyondClassrooms,
   getBeyondClassroomCta,
+  getNcc,
+  getNccTrainingHighlights,
+  getNccActivities,
   getEvents,
   getEventsPage,
   getEventsPageBySlug,
